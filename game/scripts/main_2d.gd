@@ -36,6 +36,7 @@ func _process(_delta: float) -> void:
 	jumper.rotation = jump.angle
 	jumper.pose = jump.pose
 	jumper.lean = jump.lean
+	jumper.slope = jump.angle
 	camera.position = _camera_target()
 	hud.refresh(jump)
 

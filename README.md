@@ -120,7 +120,9 @@ nobody on the board.
 
 ### How to play
 
-1. **Step on the board** and hold still while it weighs you.
+1. **Step on the board** and hold still while it weighs you. Your jumper waits
+   on the start bar and cheers when you step on; once you are weighed the
+   camera circles round behind them.
 2. **Crouch** during the countdown and **keep your balance centered** (the
    marker inside the green band on the right) all the way down the in-run.
    Leaning forward or back slows you down.
@@ -162,7 +164,7 @@ so the physics never needs the third dimension). Two views draw it:
 | [jump.gd](game/scripts/jump.gd) | One player's game: states, push-off detection, in-run and flight physics. No drawing. |
 | [hill_profile.gd](game/scripts/hill_profile.gd) | The hill's shape: in-run, take-off table, landing slope, distances. |
 | [main_3d.gd](game/scripts/main_3d.gd) | The 3D view (default): chase camera, sky, sun. Uses [hill_3d.gd](game/scripts/hill_3d.gd) and [jumper_3d.gd](game/scripts/jumper_3d.gd). |
-| [hill_details.gd](game/scripts/hill_details.gd) | The venue around the 3D hill: start gate, starter's hut, banners, judges' tower, finish fence and crowd. |
+| [hill_details.gd](game/scripts/hill_details.gd) | The venue around the 3D hill: start bar, start house and stairs, banners, judges' tower, finish fence and crowd. |
 | [main_2d.gd](game/scripts/main_2d.gd) | The 2D side view. Uses [hill_2d.gd](game/scripts/hill_2d.gd) and [jumper_2d.gd](game/scripts/jumper_2d.gd). |
 | [hud.gd](game/scripts/hud.gd) | Text and balance gauge, shared by both views. |
 

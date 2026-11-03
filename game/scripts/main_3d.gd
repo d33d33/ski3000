@@ -1,6 +1,7 @@
 extends Node3D
 ## 3D view of the jump, with a camera that follows like the Wii Fit one:
-## behind the jumper down the in-run, swinging to the side in the air.
+## facing the jumper on the start bar, circling round behind once they are
+## ready, following down the in-run and swinging to the side in the air.
 
 const Jump = preload("res://scripts/jump.gd")
 const Hill3D = preload("res://scripts/hill_3d.gd")
@@ -10,6 +11,9 @@ const Hud = preload("res://scripts/hud.gd")
 
 const SHADOWS := true          # turn off if the Pi struggles
 const CAMERA_SMOOTH := 2.5     # higher = camera reaches its new spot faster
+const ORBIT_S := 2.0           # time to circle from the front to behind the jumper
+const FRONT_M := 6.0           # how far down the ramp the front view stands
+const ORBIT_LIFT := 1.5        # the camera rises this much halfway round, over the stairs
 
 var jump: Jump
 var jumper: Jumper3D
@@ -20,6 +24,7 @@ var hud: Hud
 # swings between shots instead of cutting.
 var cam_offset := Vector3.ZERO
 var look_offset := Vector3.ZERO
+var orbit := 0.0               # start orbit: 0 facing the jumper, 1 behind them
 
 
 func _ready() -> void:
@@ -50,8 +55,17 @@ func _process(delta: float) -> void:
 	jumper.rotation = Vector3(0, 0, -jump.angle)
 	jumper.pose = jump.pose
 	jumper.lean = jump.lean
+	jumper.slope = jump.angle
+
+	# Once the player is ready (later: all players), circle round behind
+	if jump.state == Jump.State.WAITING or jump.state == Jump.State.WEIGHING:
+		orbit = 0.0
+	else:
+		orbit = minf(orbit + delta / ORBIT_S, 1.0)
 
 	var k := 1.0 - exp(-CAMERA_SMOOTH * delta)
+	if _at_start():
+		k = 1.0                    # the orbit is smooth already
 	cam_offset = cam_offset.lerp(_camera_offset(), k)
 	look_offset = look_offset.lerp(_look_offset(), k)
 	_place_camera(feet)
@@ -64,11 +78,15 @@ func _camera_offset() -> Vector3:
 			return Vector3(-9, 1.5, 7.5)   # level with the jumper, so the drop shows
 		Jump.State.LANDED:
 			return Vector3(-4, 3, 12)
-	# Behind and above, in the frame of the slope
+	# Behind and above, in the frame of the slope. At the start, the camera
+	# gets there by circling from the front, round the jumper's left.
 	var a := jump.angle
-	var uphill := Vector3(-cos(a), sin(a), 0)
+	var downhill := Vector3(cos(a), -sin(a), 0)
 	var up := Vector3(sin(a), cos(a), 0)
-	return uphill * 6.0 + up * 2.2
+	var e := smoothstep(0.0, 1.0, orbit) if _at_start() else 1.0
+	var turn := PI * e
+	var around := downhill * cos(turn) + Vector3.BACK * sin(turn)
+	return around * lerpf(FRONT_M, 6.0, e) + up * (2.2 + ORBIT_LIFT * sin(turn))
 
 
 func _look_offset() -> Vector3:
@@ -78,7 +96,17 @@ func _look_offset() -> Vector3:
 		Jump.State.LANDED:
 			return Vector3(0, 0.8, 0)
 	var a := jump.angle
-	return Vector3(cos(a), -sin(a), 0) * 10.0 + Vector3(0, 0.8, 0)
+	var ahead := Vector3(cos(a), -sin(a), 0) * 10.0 + Vector3(0, 0.8, 0)
+	if not _at_start():
+		return ahead
+	var chest := Vector3(Jumper3D.SEAT_HIP.x, 1.1, 0)   # the sitting jumper
+	var e := smoothstep(0.0, 1.0, orbit)
+	return chest.lerp(ahead, e * e * e)   # keep the jumper in view most of the way round
+
+
+## Still at the top: on the bar or in the countdown.
+func _at_start() -> bool:
+	return jump.state <= Jump.State.COUNTDOWN
 
 
 func _place_camera(feet: Vector3) -> void:
@@ -87,6 +115,7 @@ func _place_camera(feet: Vector3) -> void:
 
 
 func _snap_camera() -> void:
+	orbit = 0.0
 	cam_offset = _camera_offset()
 	look_offset = _look_offset()
 	_place_camera(Hill3D.to_3d(jump.pos))

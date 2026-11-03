@@ -11,7 +11,7 @@ extends Node
 const HillProfile = preload("res://scripts/hill_profile.gd")
 
 enum State { WAITING, WEIGHING, COUNTDOWN, INRUN, FLIGHT, LANDED }
-enum Pose { CROUCH, STAND, FLY, FALLEN }
+enum Pose { CROUCH, STAND, FLY, FALLEN, SIT, CHEER }
 
 signal run_reset               # back at the start gate; views snap their cameras
 
@@ -157,8 +157,12 @@ func _enter(new_state: State) -> void:
 		State.WEIGHING:
 			weigh_sum = 0.0
 			weigh_n = 0
+			pose = Pose.CHEER          # someone stepped on the board
+		State.COUNTDOWN:
+			pose = Pose.SIT
 		State.INRUN:
 			push_armed = false
+			pose = Pose.CROUCH
 
 
 func _reset_run() -> void:
@@ -168,7 +172,7 @@ func _reset_run() -> void:
 	quality = 0.0
 	pushed = false
 	pushed_early = false
-	pose = Pose.CROUCH
+	pose = Pose.SIT                # on the start bar
 	pos = hill.inrun_point(0.0)
 	angle = hill.inrun_angle(0.0)
 	BoardInput.reset_keyboard()
