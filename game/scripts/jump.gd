@@ -33,12 +33,12 @@ const PUSH_RATIO := 1.25       # load / body weight that counts as a push-off
 const PUSH_REARM := 1.1        # load / body weight to drop under before the next push
 
 # Flight, measured as height above the slope. A perfect jump flies ~340 m,
-# an average one ~170 m, no push at all ~90 m.
+# an average one ~170 m, no push at all ~110 m.
 const POP_SPEED := 14.0        # m/s up off the slope after a perfect push
 const POP_MIN := 0.3           # share of it you get with no push at all
 const POP_GRAVITY := 5.0       # m/s² slowing the pop
-const GLIDE_GRAVITY := 0.6     # m/s² pulling you back down while gliding
-const WOBBLE_SINK := 4.0       # glide sinks this much faster at full lean...
+const GLIDE_GRAVITY := 0.85    # m/s² pulling you back down while gliding
+const WOBBLE_SINK := 5.0       # glide sinks this much faster at full lean...
 const LATE_SINK := 1.5         # ...and this much faster after a bad push
 const GLIDE_BOOST := 4.0       # m/s added to the glide by a perfect push
 const DEAD_ZONE := 0.15        # lean this small costs nothing
