@@ -2,11 +2,13 @@ extends Node2D
 ## Side view of the hill, drawn in metres straight from the profile.
 
 const HillProfile = preload("res://scripts/hill_profile.gd")
+const Jump = preload("res://scripts/jump.gd")
 
 const SNOW := Color(0.96, 0.97, 1.0)
 const TRACK := Color(0.45, 0.55, 0.7)
 const MARK := Color(0.2, 0.4, 0.9)
 const K_MARK := Color(0.9, 0.15, 0.15)
+const PUSH_RED := Color(1.0, 0.12, 0.1)
 
 var profile: HillProfile
 
@@ -23,6 +25,11 @@ func _draw() -> void:
 	draw_colored_polygon(hill, SNOW)
 
 	draw_polyline(profile.inrun, TRACK, 0.4)
+	var window := PackedVector2Array()       # where to push off
+	for i in profile.inrun.size():
+		if i * step >= profile.inrun_length - Jump.PUSH_WINDOW_M:
+			window.append(profile.inrun[i])
+	draw_polyline(window, PUSH_RED, 0.6)
 	draw_line(Vector2.ZERO, Vector2(0, HillProfile.EDGE_DROP), K_MARK, 0.3)
 	for d in range(20, HillProfile.HILL_SIZE + 50, 10):
 		var x := profile.distance_x(d)

@@ -48,9 +48,12 @@ func _build_start() -> void:
 	label.position = gate + Vector3(-0.14, 2.8, 0)
 	add_child(label)
 
-	var top := Hill3D.to_3d(hill.profile.inrun_point(0.0))
-	var hut := Vector3(top.x + 5.0, 0, -(Hill3D.INRUN_HALF + 4.5))   # ahead-left, clear of the camera
-	hut.y = hill.height(hut.x, hut.z)
+	# On a platform off the side of the tower, ahead-left of the camera
+	var beside := Hill3D.to_3d(hill.profile.inrun_point(6.0))
+	var hut := Vector3(beside.x, beside.y - 0.3, -(Hill3D.INRUN_HALF + Hill3D.WALL_THICK + 1.8))
+	var ground := hill.height(hut.x, hut.z) - 1.0
+	_box(Vector3(0.6, hut.y - ground, 0.6), Vector3(hut.x, (hut.y + ground) * 0.5, hut.z), Hill3D.STEEL)
+	_box(Vector3(3.6, 0.4, 3.6), hut + Vector3(0, -0.2, 0), Hill3D.STEEL)
 	_box(Vector3(3, 2.6, 3), hut + Vector3(0, 1.3, 0), WOOD)
 	_box(Vector3(3.6, 0.3, 3.6), hut + Vector3(0, 2.75, 0), ROOF)
 

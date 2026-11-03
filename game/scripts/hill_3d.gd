@@ -4,19 +4,29 @@ extends Node3D
 ## Profile (x, y down) maps to 3D (x, -y); z is across the hill.
 
 const HillProfile = preload("res://scripts/hill_profile.gd")
+const Jump = preload("res://scripts/jump.gd")
 
-const TOWER_M := 1.5           # the in-run ramp stands this far above the snow
-const INRUN_HALF := 1.4        # half width of the in-run ramp
-const SIDE_RISE := 0.35        # how steeply the valley rises beside the hill
+const INRUN_HALF := 2.0        # half width of the in-run deck
+const DECK_M := 1.0            # deck thickness
+const WALL_M := 1.0            # side walls stand this high above the deck
+const WALL_THICK := 0.3
+const PILLAR_STEP_M := 8.0     # a pair of tower legs every this many metres
+const PILLAR_SPLAY := 0.12     # how much the legs spread per metre of height
+const BRACE_STEP_M := 10.0
+const RIDGE_FALL := 0.3        # around the top, the snow falls away beside the hill...
+const SIDE_RISE := 0.15        # ...and further down it rises into a valley
 const ROW_M := 2.0             # terrain resolution along the hill
 # Terrain columns beyond the edge of the hill, in metres
 const EXTRA := [4.0, 10.0, 20.0, 35.0, 60.0, 100.0, 160.0]
 const TREES := 900
 
 const SNOW := Color(0.88, 0.91, 0.96)
-const RAMP := Color(0.5, 0.53, 0.58)
+const RAMP := Color(0.62, 0.65, 0.7)
 const TRACK := Color(0.25, 0.35, 0.55)
-const RAIL := Color(0.35, 0.12, 0.1)
+const WALL := Color(0.3, 0.42, 0.55)
+const RAIL := Color(0.82, 0.86, 0.9)
+const STEEL := Color(0.32, 0.38, 0.45)
+const PUSH_RED := Color(1.0, 0.12, 0.1)
 const MARK := Color(0.2, 0.4, 0.9)
 const K_MARK := Color(0.9, 0.15, 0.15)
 const HS_MARK := Color(1.0, 0.75, 0.05)   # gold: the perfect-jump line
@@ -41,20 +51,20 @@ func _ready() -> void:
 ## Snow height at (x, z).
 func height(x: float, z: float) -> float:
 	var side := maxf(absf(z) - half_width(x), 0.0)
-	return -_ground_y(x) + side * SIDE_RISE + sin(x * 0.04 + z * 0.07) * side * 0.06
+	var slope := lerpf(-RIDGE_FALL, SIDE_RISE, smoothstep(-20.0, 200.0, x))
+	return -_ground_y(x) + side * slope + sin(x * 0.04 + z * 0.07) * side * 0.06
 
 
-## Profile depth of the snow along the line of the jump.
+## Profile depth of the snow along the line of the jump: a plateau level
+## with the top of the landing slope, with the in-run tower standing on it.
 func _ground_y(x: float) -> float:
-	if x < 0.0:
-		return profile.inrun_y(x) + TOWER_M
-	return profile.landing_y(x)
+	return profile.landing_y(maxf(x, 0.0))
 
 
 ## Half width of the flat part of the hill.
 func half_width(x: float) -> float:
 	if x < 0.0:
-		return lerpf(INRUN_HALF + 1.0, 10.0, smoothstep(-20.0, 0.0, x))
+		return lerpf(INRUN_HALF + 1.0, 10.0, smoothstep(-4.0, 0.0, x))   # a narrow ridge under the tower
 	return lerpf(10.0, 40.0, clampf(x / HillProfile.OUTRUN_X, 0.0, 1.0))
 
 
@@ -74,8 +84,6 @@ func _build_terrain() -> void:
 	var xs := PackedFloat32Array()
 	var x := floorf((profile.inrun[0].x - 40.0) / ROW_M) * ROW_M
 	while x <= HillProfile.LENGTH_X + 60.0:
-		if x == 0.0:
-			xs.append(-0.05)   # sharp step from the ramp's base to the landing slope
 		xs.append(x)
 		x += ROW_M
 
@@ -105,13 +113,19 @@ func _build_terrain() -> void:
 	add_child(terrain)
 
 
-## The in-run is a chain of boxes, one per metre, their top faces on the profile.
+## The in-run is a deck on a steel tower, built from boxes one metre long:
+## the deck, two tracks, side walls with a rail on top, and splayed pillars.
 func _build_inrun() -> void:
-	var ramp: Array[Transform3D] = []
+	var deck: Array[Transform3D] = []
 	var tracks: Array[Transform3D] = []
-	var rails: Array[Transform3D] = []      # unit boxes: hand rails and their posts
+	var walls: Array[Transform3D] = []      # unit boxes from here on
+	var rails: Array[Transform3D] = []
+	var steel: Array[Transform3D] = []
+	var glow: Array[Transform3D] = []       # red edges of the push window
 	var pts := profile.inrun
-	var thick := TOWER_M + 1.0
+	var window_start := profile.inrun_length - Jump.PUSH_WINDOW_M
+	var wall_z := INRUN_HALF + WALL_THICK * 0.5
+	var pillar_every := int(PILLAR_STEP_M / HillProfile.STEP)
 	for i in range(0, pts.size() - 1, 2):
 		var a := pts[i]
 		var b := pts[mini(i + 2, pts.size() - 1)]
@@ -121,22 +135,97 @@ func _build_inrun() -> void:
 		var seg := tilt.scaled_local(Vector3(length, 1, 1))
 		var mid := to_3d((a + b) * 0.5)
 		var up := Vector3(sin(angle), cos(angle), 0)
-		ramp.append(Transform3D(seg, mid - up * thick * 0.5))
+		deck.append(Transform3D(seg, mid - up * DECK_M * 0.5))
 		for z in [-0.15, 0.15]:
 			tracks.append(Transform3D(seg, mid + up * 0.015 + Vector3(0, 0, z)))
-		for z in [-INRUN_HALF + 0.05, INRUN_HALF - 0.05]:
-			var edge := mid + Vector3(0, 0, z)
-			rails.append(Transform3D(tilt.scaled_local(Vector3(length, 0.06, 0.06)), edge + up * 0.9))
-			if i % 8 == 0:
-				rails.append(Transform3D(tilt.scaled_local(Vector3(0.06, 0.9, 0.06)), edge + up * 0.45))
+		for side in [-1.0, 1.0]:
+			var wall := mid + Vector3(0, 0, side * wall_z)
+			walls.append(Transform3D(tilt.scaled_local(Vector3(length, WALL_M + DECK_M, WALL_THICK)),
+					wall + up * (WALL_M - DECK_M) * 0.5))
+			rails.append(Transform3D(tilt.scaled_local(Vector3(length, 0.08, WALL_THICK + 0.1)),
+					wall + up * (WALL_M + 0.04)))
+			if i * HillProfile.STEP >= window_start:
+				glow.append(Transform3D(tilt.scaled_local(Vector3(length, 0.03, 0.2)),
+						mid + up * 0.03 + Vector3(0, 0, side * (INRUN_HALF - 0.12))))
+		if i % pillar_every == 0:
+			_add_pillars(steel, mid - up * DECK_M)
 
-	var ramp_box := BoxMesh.new()
-	ramp_box.size = Vector3(1, thick, INRUN_HALF * 2.0)
-	add_child(multimesh(ramp_box, ramp, RAMP))
+	var deck_box := BoxMesh.new()
+	deck_box.size = Vector3(1, DECK_M, INRUN_HALF * 2.0)
+	add_child(multimesh(deck_box, deck, RAMP))
 	var track_box := BoxMesh.new()
 	track_box.size = Vector3(1, 0.03, 0.08)
 	add_child(multimesh(track_box, tracks, TRACK))
+	add_child(multimesh(BoxMesh.new(), walls, WALL))
 	add_child(multimesh(BoxMesh.new(), rails, RAIL))
+	add_child(multimesh(BoxMesh.new(), steel, STEEL))
+	var edges := multimesh(BoxMesh.new(), glow, PUSH_RED)
+	edges.material_override = glow_material(PUSH_RED)
+	add_child(edges)
+	_build_push_zone()
+
+
+## Two legs under the deck at `under`, splayed outwards, with cross braces.
+func _add_pillars(steel: Array[Transform3D], under: Vector3) -> void:
+	var ground := height(under.x, 0.0) - 1.0      # sunk into the snow
+	var tall := under.y - ground
+	if tall < 1.0:
+		return
+	var leg_z := INRUN_HALF - 0.4
+	for side in [-1.0, 1.0]:
+		var top := Vector3(under.x, under.y, side * leg_z)
+		var foot := Vector3(under.x, ground, side * (leg_z + tall * PILLAR_SPLAY))
+		var d := top - foot
+		var turn := Basis(Quaternion(Vector3.UP, d.normalized()))
+		steel.append(Transform3D(turn * Basis.from_scale(Vector3(0.6, d.length(), 0.6)), (top + foot) * 0.5))
+	var y := ground + BRACE_STEP_M
+	while y < under.y - 2.0:
+		var span := 2.0 * (leg_z + (under.y - y) * PILLAR_SPLAY)
+		steel.append(Transform3D(Basis.from_scale(Vector3(0.3, 0.3, span)), Vector3(under.x, y, 0)))
+		y += BRACE_STEP_M
+
+
+## The push window glows red, deepening towards the lip, so you can see
+## where to stand up.
+func _build_push_zone() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var start := profile.inrun_length - Jump.PUSH_WINDOW_M
+	var rows := int(Jump.PUSH_WINDOW_M / HillProfile.STEP) + 1
+	for r in rows:
+		var s := minf(start + r * HillProfile.STEP, profile.inrun_length)
+		var a := profile.inrun_angle(s)
+		var p := to_3d(profile.inrun_point(s)) + Vector3(sin(a), cos(a), 0) * 0.025
+		var color := Color(PUSH_RED, 0.85 * smoothstep(0.0, 1.0, float(r) / (rows - 1)))
+		for z in [-INRUN_HALF, INRUN_HALF]:
+			st.set_color(color)
+			st.add_vertex(p + Vector3(0, 0, z))
+	for r in rows - 1:
+		var i := r * 2
+		st.add_index(i)
+		st.add_index(i + 2)
+		st.add_index(i + 1)
+		st.add_index(i + 1)
+		st.add_index(i + 2)
+		st.add_index(i + 3)
+	var zone := MeshInstance3D.new()
+	zone.mesh = st.commit()
+	var m := glow_material(Color.WHITE)
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	zone.material_override = m
+	add_child(zone)
+
+	# A solid band right at the lip
+	var band := BoxMesh.new()
+	band.size = Vector3(0.4, 0.04, INRUN_HALF * 2.0)
+	var lip := MeshInstance3D.new()
+	lip.mesh = band
+	lip.material_override = glow_material(PUSH_RED)
+	var a := profile.inrun_angle(profile.inrun_length)
+	lip.position = to_3d(profile.inrun_point(profile.inrun_length - 0.2)) + Vector3(sin(a), cos(a), 0) * 0.03
+	lip.rotation.z = -a
+	add_child(lip)
 
 
 ## A line across the slope every 10 m, numbered every 20 m. The K-point is
@@ -202,10 +291,11 @@ func _build_mountains() -> void:
 	var base := -profile.landing_y(HillProfile.LENGTH_X) - 30.0
 	var end := HillProfile.LENGTH_X
 	var xforms: Array[Transform3D] = []
-	# x, z, width scale, height scale
-	for m in [Vector4(end + 500, -700, 1.0, 1.2), Vector4(end + 800, 250, 1.4, 1.0),
-			Vector4(end + 400, 800, 1.1, 0.9), Vector4(-500, -800, 1.2, 1.1),
-			Vector4(-450, 750, 1.0, 1.3), Vector4(end + 1100, -100, 1.6, 1.4)]:
+	# x, z, width scale, height scale. Their tops stay well below the lip, so
+	# the in-run tower looks out over them.
+	for m in [Vector4(end + 500, -700, 1.0, 0.5), Vector4(end + 800, 250, 1.4, 0.46),
+			Vector4(end + 400, 800, 1.1, 0.44), Vector4(-500, -800, 1.2, 0.52),
+			Vector4(-450, 750, 1.0, 0.5), Vector4(end + 1100, -100, 1.6, 0.55)]:
 		xforms.append(Transform3D(Basis.from_scale(Vector3(m.z, m.w, m.z)),
 				Vector3(m.x, base + 200.0 * m.w, m.y)))
 	var cone := CylinderMesh.new()
@@ -234,6 +324,15 @@ static func multimesh(mesh: Mesh, xforms: Array[Transform3D], color: Color,
 	mmi.multimesh = mm
 	mmi.material_override = material(Color.WHITE if mm.use_colors else color, mm.use_colors)
 	return mmi
+
+
+## Flat bright color that ignores the light, so it looks lit up.
+static func glow_material(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
 
 
 static func material(color: Color, vertex_colors := false) -> StandardMaterial3D:

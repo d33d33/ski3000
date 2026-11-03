@@ -17,7 +17,7 @@ signal run_reset               # back at the start gate; views snap their camera
 
 const G := 9.81
 
-const STEP_ON_KG := 20.0       # more than this on the board = someone is on it
+const STEP_ON_KG := 10.0       # more than this on the board = someone is on it
 const WEIGH_S := 1.5
 const COUNTDOWN_S := 3.0
 const RETRY_S := 1.5           # how long the result shows before you can go again
