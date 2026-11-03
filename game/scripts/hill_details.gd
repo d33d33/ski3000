@@ -77,7 +77,8 @@ func _build_start() -> void:
 	var bar := feet + Vector3(Jumper3D.SEAT_HIP.x, Jumper3D.SEAT_HIP.y - 0.23, 0)
 	var across := Basis(Vector3.RIGHT, PI / 2.0)      # cylinders lie along z
 	_part(_cylinder(0.05, Hill3D.INRUN_HALF * 2.0), Transform3D(across, bar), BAR)
-	_part(_cylinder(0.13, 0.9), Transform3D(across, bar), CUSHION)
+	for lane in Hill3D.LANES:
+		_part(_cylinder(0.13, 0.9), Transform3D(across, bar + Vector3(0, 0, lane)), CUSHION)
 	var deck_y := feet.y - Jumper3D.SEAT_HIP.x * tan(a)
 	for side in [-1.0, 1.0]:
 		_box(Vector3(0.12, bar.y - deck_y, 0.12),

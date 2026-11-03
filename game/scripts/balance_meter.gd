@@ -3,6 +3,7 @@ extends Control
 
 var lean := 0.0
 var dead_zone := 0.15
+var color := Color.WHITE       # the player's color, on the frame
 
 
 func _draw() -> void:
@@ -12,4 +13,4 @@ func _draw() -> void:
 	draw_rect(Rect2(0, mid - band, size.x, band * 2.0), Color(0.3, 0.8, 0.3, 0.8))
 	var y := mid - lean * mid          # toes up, heels down
 	draw_rect(Rect2(-4, y - 4, size.x + 8, 8), Color.WHITE)
-	draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE, false, 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size), color, false, 3.0)

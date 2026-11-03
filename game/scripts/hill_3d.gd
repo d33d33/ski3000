@@ -7,6 +7,7 @@ const HillProfile = preload("res://scripts/hill_profile.gd")
 const Jump = preload("res://scripts/jump.gd")
 
 const INRUN_HALF := 2.0        # half width of the in-run deck
+const LANES := [-0.9, 0.9]     # one per player, across the in-run (Race.PLAYERS)
 const DECK_M := 1.0            # deck thickness
 const WALL_M := 1.0            # side walls stand this high above the deck
 const WALL_THICK := 0.3
@@ -38,6 +39,11 @@ var profile: HillProfile
 
 static func to_3d(p: Vector2, z := 0.0) -> Vector3:
 	return Vector3(p.x, -p.y, z)
+
+
+## Across-the-hill position of a player's lane; index from 0.
+static func lane_z(index: int) -> float:
+	return LANES[index]
 
 
 func _ready() -> void:
@@ -136,8 +142,9 @@ func _build_inrun() -> void:
 		var mid := to_3d((a + b) * 0.5)
 		var up := Vector3(sin(angle), cos(angle), 0)
 		deck.append(Transform3D(seg, mid - up * DECK_M * 0.5))
-		for z in [-0.15, 0.15]:
-			tracks.append(Transform3D(seg, mid + up * 0.015 + Vector3(0, 0, z)))
+		for lane in LANES:
+			for z in [-0.15, 0.15]:
+				tracks.append(Transform3D(seg, mid + up * 0.015 + Vector3(0, 0, lane + z)))
 		for side in [-1.0, 1.0]:
 			var wall := mid + Vector3(0, 0, side * wall_z)
 			walls.append(Transform3D(tilt.scaled_local(Vector3(length, WALL_M + DECK_M, WALL_THICK)),

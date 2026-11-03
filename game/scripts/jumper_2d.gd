@@ -34,6 +34,8 @@ var lean := 0.0:
 ## Slope under the skis, radians: lets the sitting poses stay upright.
 var slope := 0.0
 
+var suit := SUIT
+
 
 func _draw() -> void:
 	var ski_rot := 0.0
@@ -49,5 +51,5 @@ func _draw() -> void:
 	var body := PackedVector2Array()
 	for p: Vector2 in POSES[pose]:
 		body.append(p.rotated(tilt))
-	draw_polyline(body, SUIT, 0.22)
+	draw_polyline(body, suit, 0.22)
 	draw_circle(body[3] + (body[3] - body[2]).normalized() * 0.22, 0.15, SKIN)

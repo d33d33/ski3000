@@ -52,15 +52,15 @@ var _torso: MeshInstance3D
 var _head: MeshInstance3D
 
 
-func _init() -> void:
+func _init(suit := SUIT) -> void:
 	var ski_box := BoxMesh.new()
 	ski_box.size = Vector3(2.4, 0.04, 0.1)
 	for i in 2:
 		_skis.append(_part(ski_box, SKI))
-		_shins.append(_part(_limb(0.09), SUIT))
-		_thighs.append(_part(_limb(0.11), SUIT))
-		_arms.append(_part(_limb(0.07), SUIT))
-	_torso = _part(_limb(0.16), SUIT)
+		_shins.append(_part(_limb(0.09), suit))
+		_thighs.append(_part(_limb(0.11), suit))
+		_arms.append(_part(_limb(0.07), suit))
+	_torso = _part(_limb(0.16), suit)
 	var ball := SphereMesh.new()
 	ball.radius = 0.14
 	ball.height = 0.28

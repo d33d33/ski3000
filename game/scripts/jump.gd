@@ -2,7 +2,8 @@ extends Node
 ## One player's ski jump: weigh in on the board, stay centered down the
 ## in-run, push off (stand up quickly) at the end of the ramp, then hold
 ## steady in the air. Pure game logic in the hill's 2D profile plane; the
-## 2D and 3D views read pos / angle / pose / lean every frame.
+## 2D and 3D views read pos / angle / pose / lean every frame. The race
+## starts every player's countdown together and resets them after.
 ##
 ## The flight is arcade, tuned for fun rather than physics: a good push pops
 ## you up off the lip, then you glide high above the slope, and how steady
@@ -10,17 +11,14 @@ extends Node
 
 const HillProfile = preload("res://scripts/hill_profile.gd")
 
-enum State { WAITING, WEIGHING, COUNTDOWN, INRUN, FLIGHT, LANDED }
+enum State { WAITING, WEIGHING, READY, COUNTDOWN, INRUN, FLIGHT, LANDED }
 enum Pose { CROUCH, STAND, FLY, FALLEN, SIT, CHEER }
-
-signal run_reset               # back at the start gate; views snap their cameras
 
 const G := 9.81
 
 const STEP_ON_KG := 10.0       # more than this on the board = someone is on it
 const WEIGH_S := 1.5
 const COUNTDOWN_S := 3.0
-const RETRY_S := 1.5           # how long the result shows before you can go again
 
 # In-run
 const FRICTION := 0.03
@@ -46,7 +44,7 @@ const CRASH_LEAN := 0.7        # landing with more lean than this is a fall
 const OUTRUN_BRAKE := 6.0      # m/s² after landing
 
 var player := 1
-var hill := HillProfile.new()
+var hill: HillProfile          # shared by all players, set before adding the node
 
 # What the views draw
 var pos := Vector2.ZERO        # feet, in the profile plane
@@ -78,14 +76,26 @@ var best := 0.0
 
 
 func _ready() -> void:
+	reset()
+
+
+## Back on the start bar.
+func reset() -> void:
 	_enter(State.WAITING)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo \
-			and event.keycode == KEY_ENTER \
-			and state == State.LANDED and state_time > RETRY_S:
-		_enter(State.WAITING)
+## Everyone is ready: crouch, the in-run starts after the countdown.
+func start() -> void:
+	_enter(State.COUNTDOWN)
+
+
+func is_present() -> bool:
+	return BoardInput.is_present(player)
+
+
+## In this run: from the countdown until after landing.
+func is_racing() -> bool:
+	return state >= State.COUNTDOWN
 
 
 func _physics_process(delta: float) -> void:
@@ -105,7 +115,10 @@ func _physics_process(delta: float) -> void:
 				weigh_n += 1
 				if state_time >= WEIGH_S:
 					body_weight = weigh_sum / weigh_n
-					_enter(State.COUNTDOWN)
+					_enter(State.READY)
+		State.READY:
+			if total < STEP_ON_KG:
+				_enter(State.WAITING)
 		State.COUNTDOWN:
 			if state_time >= COUNTDOWN_S:
 				_enter(State.INRUN)
@@ -115,37 +128,37 @@ func _physics_process(delta: float) -> void:
 			_flight(delta)
 		State.LANDED:
 			_outrun(delta)
-			if state_time > RETRY_S and BoardInput.has_board(player) and total < STEP_ON_KG:
-				_enter(State.WAITING)
 
 
 func speed_kmh() -> float:
 	return (vel.length() if state == State.FLIGHT else speed) * 3.6
 
 
+## This player's line on screen.
 func message() -> String:
 	match state:
 		State.WAITING:
-			return "Step on the board"
+			return "Step on your board!"
 		State.WEIGHING:
 			return "Hold still... %d kg" % roundi(BoardInput.total(player))
-		State.COUNTDOWN:
-			return "Crouch and stay centered\n%d" % ceili(COUNTDOWN_S - state_time)
+		State.READY, State.COUNTDOWN:
+			return "Ready!"
 		State.INRUN:
-			return "Too early!" if pushed_early else "Stay centered, stand up at the lip!"
+			return "Too early!" if pushed_early else "Stand up at the lip!"
 		State.FLIGHT:
 			return feedback + "\nHold steady!"
 		State.LANDED:
-			var text := "%.1f m" % distance
-			if fell:
-				text += "  Fell!"
-			elif record:
-				text += "  New record!"
-			if state_time > RETRY_S:
-				text += "\nStep off the board to jump again" if BoardInput.has_board(player) \
-						else "\nPress Enter to jump again"
-			return text
+			return result()
 	return ""
+
+
+func result() -> String:
+	var text := "%.1f m" % distance
+	if fell:
+		text += "  Fell!"
+	elif record:
+		text += "  New record!"
+	return text
 
 
 func _enter(new_state: State) -> void:
@@ -157,7 +170,7 @@ func _enter(new_state: State) -> void:
 		State.WEIGHING:
 			weigh_sum = 0.0
 			weigh_n = 0
-			pose = Pose.CHEER          # someone stepped on the board
+			pose = Pose.CHEER          # stepped on the board: cheers until the countdown
 		State.COUNTDOWN:
 			pose = Pose.SIT
 		State.INRUN:
@@ -175,8 +188,7 @@ func _reset_run() -> void:
 	pose = Pose.SIT                # on the start bar
 	pos = hill.inrun_point(0.0)
 	angle = hill.inrun_angle(0.0)
-	BoardInput.reset_keyboard()
-	run_reset.emit()
+	BoardInput.reset_keyboard(player)
 
 
 func _inrun(delta: float, total: float) -> void:
@@ -259,7 +271,7 @@ func _land() -> void:
 	record = not fell and distance > best
 	if record:
 		best = distance
-	print("%s %.1f m%s" % [feedback, distance, " (fell)" if fell else ""])
+	print("Player %d: %s %.1f m%s" % [player, feedback, distance, " (fell)" if fell else ""])
 	pose = Pose.FALLEN if fell else Pose.STAND
 	_enter(State.LANDED)
 

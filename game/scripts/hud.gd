@@ -1,12 +1,15 @@
 extends CanvasLayer
-## On-screen text and balance gauge, shared by the 2D and 3D views.
+## On-screen text and balance gauges, shared by the 2D and 3D views: the
+## race's message in the middle, and for each player a panel and a gauge on
+## their side of the screen (player 1 left, player 2 right).
 
 const Jump = preload("res://scripts/jump.gd")
+const Race = preload("res://scripts/race.gd")
 const BalanceMeter = preload("res://scripts/balance_meter.gd")
 
 var message: Label
-var stats: Label
-var meter: BalanceMeter
+var panels: Array[Label] = []
+var meters: Array[BalanceMeter] = []
 
 
 func _ready() -> void:
@@ -19,30 +22,57 @@ func _ready() -> void:
 	message.add_theme_color_override("font_outline_color", Color.BLACK)
 	add_child(message)
 
-	stats = Label.new()
-	stats.position = Vector2(24, 20)
-	stats.add_theme_font_size_override("font_size", 22)
-	stats.add_theme_constant_override("outline_size", 6)
-	stats.add_theme_color_override("font_outline_color", Color.BLACK)
-	add_child(stats)
+	for i in Race.PLAYERS:
+		var right := i % 2 == 1
+		var panel := Label.new()
+		panel.add_theme_font_size_override("font_size", 20)
+		panel.add_theme_constant_override("outline_size", 8)
+		panel.add_theme_color_override("font_outline_color", Race.COLORS[i].darkened(0.3))
+		if right:
+			panel.anchor_left = 1.0
+			panel.anchor_right = 1.0
+			panel.offset_left = -440
+			panel.offset_right = -24
+			panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		else:
+			panel.offset_left = 24
+			panel.offset_right = 440
+		panel.offset_top = 20
+		panels.append(panel)
+		add_child(panel)
 
-	meter = BalanceMeter.new()
-	meter.dead_zone = Jump.DEAD_ZONE
-	meter.anchor_left = 1.0
-	meter.anchor_right = 1.0
-	meter.anchor_top = 0.5
-	meter.anchor_bottom = 0.5
-	meter.offset_left = -80
-	meter.offset_right = -44
-	meter.offset_top = -160
-	meter.offset_bottom = 160
-	add_child(meter)
+		var meter := BalanceMeter.new()
+		meter.dead_zone = Jump.DEAD_ZONE
+		meter.color = Race.COLORS[i]
+		meter.anchor_top = 0.5
+		meter.anchor_bottom = 0.5
+		meter.offset_top = -160
+		meter.offset_bottom = 160
+		if right:
+			meter.anchor_left = 1.0
+			meter.anchor_right = 1.0
+			meter.offset_left = -80
+			meter.offset_right = -44
+		else:
+			meter.offset_left = 44
+			meter.offset_right = 80
+		meters.append(meter)
+		add_child(meter)
 
 
-func refresh(jump: Jump) -> void:
-	message.text = jump.message()
-	meter.lean = jump.lean
-	meter.queue_redraw()
-	var source := "Balance Board" if BoardInput.has_board(jump.player) \
-			else "Keyboard: Up/Down to balance, Space to push off"
-	stats.text = "Speed %d km/h\nBest %.1f m\n%s" % [roundi(jump.speed_kmh()), jump.best, source]
+func refresh(race: Race) -> void:
+	message.text = race.message()
+	for i in race.jumps.size():
+		var jump := race.jumps[i]
+		var playing := jump.is_present() or jump.is_racing()
+		meters[i].visible = playing
+		meters[i].lean = jump.lean
+		meters[i].queue_redraw()
+		if not playing:
+			panels[i].text = "Player %d\nStep on board %d to play,\nor keyboard: %s" \
+					% [jump.player, jump.player, BoardInput.KEY_HINTS[jump.player]]
+			continue
+		var source: String = "Balance Board" if BoardInput.has_board(jump.player) \
+				else "Keyboard: " + BoardInput.KEY_HINTS[jump.player]
+		panels[i].text = "Player %d\n%s\nSpeed %d km/h   Best %.1f m\n%s" \
+				% [jump.player, jump.message(), roundi(jump.speed_kmh()), jump.best, source]

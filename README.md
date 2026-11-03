@@ -138,9 +138,20 @@ jump goes about 170 m, a perfect one past the gold line at 340 m. The red
 line at 240 m is the K-point.
 5. **Step off the board** to jump again.
 
-Without a board, player 1 uses the keyboard: Up/Down to balance (the lean
-drifts on its own, so keep correcting it), Space to push off, Enter to jump
-again.
+Up to two players race side by side, one board each: player 1 in blue on
+the left lane, player 2 in red on the right. Everyone who is playing steps
+on, and the countdown starts once they are all weighed. The camera follows
+whoever is flying furthest, and the longest jump without a fall wins.
+
+A player without a board can join on the keyboard by pressing one of their
+keys (the lean drifts on its own, so keep correcting it):
+
+| Player | Balance | Push off |
+| --- | --- | --- |
+| 1 | Up / Down | Space |
+| 2 | W / S | E |
+
+After a run, step off the boards to go again, or press Enter.
 
 ### Develop on your computer
 
@@ -161,6 +172,7 @@ so the physics never needs the third dimension). Two views draw it:
 
 | File | What it is |
 | --- | --- |
+| [race.gd](game/scripts/race.gd) | The race: one jump per player, starting their countdowns together, the leader the camera follows, results. |
 | [jump.gd](game/scripts/jump.gd) | One player's game: states, push-off detection, in-run and flight physics. No drawing. |
 | [hill_profile.gd](game/scripts/hill_profile.gd) | The hill's shape: in-run, take-off table, landing slope, distances. |
 | [main_3d.gd](game/scripts/main_3d.gd) | The 3D view (default): chase camera, sky, sun. Uses [hill_3d.gd](game/scripts/hill_3d.gd) and [jumper_3d.gd](game/scripts/jumper_3d.gd). |
@@ -221,10 +233,12 @@ Jump results are printed to the console, which helps when tuning on the Pi.
 
 ### Multiplayer
 
-The bridge already handles up to four boards: each new board gets the lowest
-free player number, and its datagrams carry that number. The game itself is
-single player for now: one `jump.gd` node reads player 1, so multiplayer
-means one such node per player.
+The bridge handles up to four boards: each new board gets the lowest free
+player number, and its datagrams carry that number. The game has two players
+for now. More means raising `PLAYERS` and adding a color in
+[race.gd](game/scripts/race.gd), a lane in `LANES` in
+[hill_3d.gd](game/scripts/hill_3d.gd) (the in-run may need to get wider), and
+keys in [board_input.gd](game/scripts/board_input.gd).
 
 ## Troubleshooting
 
