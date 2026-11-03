@@ -4,6 +4,7 @@ extends Node3D
 
 const Jump = preload("res://scripts/jump.gd")
 const Hill3D = preload("res://scripts/hill_3d.gd")
+const HillDetails = preload("res://scripts/hill_details.gd")
 const Jumper3D = preload("res://scripts/jumper_3d.gd")
 const Hud = preload("res://scripts/hud.gd")
 
@@ -27,6 +28,9 @@ func _ready() -> void:
 	var hill := Hill3D.new()
 	hill.profile = jump.hill
 	add_child(hill)
+	var details := HillDetails.new()
+	details.hill = hill
+	add_child(details)
 	jumper = Jumper3D.new()
 	add_child(jumper)
 	camera = Camera3D.new()

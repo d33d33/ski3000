@@ -158,6 +158,7 @@ so the physics never needs the third dimension). Two views draw it:
 | [jump.gd](game/scripts/jump.gd) | One player's game: states, push-off detection, in-run and flight physics. No drawing. |
 | [hill_profile.gd](game/scripts/hill_profile.gd) | The hill's shape: in-run, take-off table, landing slope, distances. |
 | [main_3d.gd](game/scripts/main_3d.gd) | The 3D view (default): chase camera, sky, sun. Uses [hill_3d.gd](game/scripts/hill_3d.gd) and [jumper_3d.gd](game/scripts/jumper_3d.gd). |
+| [hill_details.gd](game/scripts/hill_details.gd) | The venue around the 3D hill: start gate, starter's hut, banners, judges' tower, finish fence and crowd. |
 | [main_2d.gd](game/scripts/main_2d.gd) | The 2D side view. Uses [hill_2d.gd](game/scripts/hill_2d.gd) and [jumper_2d.gd](game/scripts/jumper_2d.gd). |
 | [hud.gd](game/scripts/hud.gd) | Text and balance gauge, shared by both views. |
 
@@ -201,7 +202,9 @@ The gameplay constants are at the top of
   (it depends on which way you face the board).
 
 If the 3D view is slow on the Pi, set `SHADOWS` to `false` in
-[game/scripts/main_3d.gd](game/scripts/main_3d.gd), or fall back to the 2D
+[game/scripts/main_3d.gd](game/scripts/main_3d.gd), lower `TREES` in
+[hill_3d.gd](game/scripts/hill_3d.gd) or `CROWD` in
+[hill_details.gd](game/scripts/hill_details.gd), or fall back to the 2D
 view.
 
 Jump results are printed to the console, which helps when tuning on the Pi.

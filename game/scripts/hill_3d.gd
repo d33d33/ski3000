@@ -16,6 +16,7 @@ const TREES := 500
 const SNOW := Color(0.88, 0.91, 0.96)
 const RAMP := Color(0.5, 0.53, 0.58)
 const TRACK := Color(0.25, 0.35, 0.55)
+const RAIL := Color(0.35, 0.12, 0.1)
 const MARK := Color(0.2, 0.4, 0.9)
 const K_MARK := Color(0.9, 0.15, 0.15)
 const TREE := Color(0.08, 0.22, 0.13)
@@ -38,7 +39,7 @@ func _ready() -> void:
 
 ## Snow height at (x, z).
 func height(x: float, z: float) -> float:
-	var side := maxf(absf(z) - _half_width(x), 0.0)
+	var side := maxf(absf(z) - half_width(x), 0.0)
 	return -_ground_y(x) + side * SIDE_RISE + sin(x * 0.04 + z * 0.07) * side * 0.06
 
 
@@ -50,14 +51,14 @@ func _ground_y(x: float) -> float:
 
 
 ## Half width of the flat part of the hill.
-func _half_width(x: float) -> float:
+func half_width(x: float) -> float:
 	if x < 0.0:
 		return lerpf(INRUN_HALF + 1.0, 10.0, smoothstep(-20.0, 0.0, x))
 	return lerpf(10.0, 30.0, clampf(x / 160.0, 0.0, 1.0))
 
 
 func _columns(x: float) -> PackedFloat32Array:
-	var hw := _half_width(x)
+	var hw := half_width(x)
 	var zs := PackedFloat32Array()
 	for i in range(EXTRA.size() - 1, -1, -1):
 		zs.append(-hw - EXTRA[i])
@@ -99,7 +100,7 @@ func _build_terrain() -> void:
 
 	var terrain := MeshInstance3D.new()
 	terrain.mesh = st.commit()
-	terrain.material_override = _material(SNOW)
+	terrain.material_override = material(SNOW)
 	add_child(terrain)
 
 
@@ -107,32 +108,41 @@ func _build_terrain() -> void:
 func _build_inrun() -> void:
 	var ramp: Array[Transform3D] = []
 	var tracks: Array[Transform3D] = []
+	var rails: Array[Transform3D] = []      # unit boxes: hand rails and their posts
 	var pts := profile.inrun
 	var thick := TOWER_M + 1.0
 	for i in range(0, pts.size() - 1, 2):
 		var a := pts[i]
 		var b := pts[mini(i + 2, pts.size() - 1)]
 		var angle := (b - a).angle()
-		var seg := Basis(Vector3.BACK, -angle).scaled_local(Vector3((b - a).length() + 0.05, 1, 1))
+		var tilt := Basis(Vector3.BACK, -angle)
+		var length := (b - a).length() + 0.05
+		var seg := tilt.scaled_local(Vector3(length, 1, 1))
 		var mid := to_3d((a + b) * 0.5)
 		var up := Vector3(sin(angle), cos(angle), 0)
 		ramp.append(Transform3D(seg, mid - up * thick * 0.5))
 		for z in [-0.15, 0.15]:
 			tracks.append(Transform3D(seg, mid + up * 0.015 + Vector3(0, 0, z)))
+		for z in [-INRUN_HALF + 0.05, INRUN_HALF - 0.05]:
+			var edge := mid + Vector3(0, 0, z)
+			rails.append(Transform3D(tilt.scaled_local(Vector3(length, 0.06, 0.06)), edge + up * 0.9))
+			if i % 8 == 0:
+				rails.append(Transform3D(tilt.scaled_local(Vector3(0.06, 0.9, 0.06)), edge + up * 0.45))
 
 	var ramp_box := BoxMesh.new()
 	ramp_box.size = Vector3(1, thick, INRUN_HALF * 2.0)
-	add_child(_multimesh(ramp_box, ramp, RAMP))
+	add_child(multimesh(ramp_box, ramp, RAMP))
 	var track_box := BoxMesh.new()
 	track_box.size = Vector3(1, 0.03, 0.08)
-	add_child(_multimesh(track_box, tracks, TRACK))
+	add_child(multimesh(track_box, tracks, TRACK))
+	add_child(multimesh(BoxMesh.new(), rails, RAIL))
 
 
 func _build_markers() -> void:
 	for d in range(20, 150, 10):
 		var x := profile.distance_x(d)
 		var y := -profile.landing_y(x)
-		var hw := _half_width(x)
+		var hw := half_width(x)
 		var k := d == HillProfile.K_POINT
 		var color := K_MARK if k else MARK
 
@@ -140,7 +150,7 @@ func _build_markers() -> void:
 		box.size = Vector3(0.6 if k else 0.3, 0.05, hw * 2.0)
 		var line := MeshInstance3D.new()
 		line.mesh = box
-		line.material_override = _material(color)
+		line.material_override = material(color)
 		line.position = Vector3(x, y + 0.02, 0)
 		line.rotation.z = -profile.landing_angle(x)
 		add_child(line)
@@ -166,7 +176,7 @@ func _build_trees() -> void:
 	while xforms.size() < TREES:
 		var x := rng.randf_range(x_min, HillProfile.LENGTH_X + 60.0)
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		var z := side * (_half_width(x) + rng.randf_range(4.0, 90.0))
+		var z := side * (half_width(x) + rng.randf_range(12.0, 95.0))   # clear of the banners and crowd
 		var size := rng.randf_range(0.7, 1.6)
 		xforms.append(Transform3D(Basis.from_scale(Vector3.ONE * size),
 				Vector3(x, height(x, z) + 2.5 * size, z)))
@@ -177,7 +187,7 @@ func _build_trees() -> void:
 	cone.height = 5.0
 	cone.radial_segments = 6
 	cone.rings = 1
-	add_child(_multimesh(cone, xforms, TREE))
+	add_child(multimesh(cone, xforms, TREE))
 
 
 func _build_mountains() -> void:
@@ -193,24 +203,31 @@ func _build_mountains() -> void:
 	cone.height = 200.0
 	cone.radial_segments = 7
 	cone.rings = 1
-	add_child(_multimesh(cone, xforms, MOUNTAIN))
+	add_child(multimesh(cone, xforms, MOUNTAIN))
 
 
-func _multimesh(mesh: Mesh, xforms: Array[Transform3D], color: Color) -> MultiMeshInstance3D:
+## Many copies of one mesh in a single draw call. With colors, each copy gets
+## its own color; otherwise they all use color.
+static func multimesh(mesh: Mesh, xforms: Array[Transform3D], color: Color,
+		colors := PackedColorArray()) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colors.is_empty()
 	mm.mesh = mesh
 	mm.instance_count = xforms.size()
 	for i in xforms.size():
 		mm.set_instance_transform(i, xforms[i])
+		if mm.use_colors:
+			mm.set_instance_color(i, colors[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = _material(color)
+	mmi.material_override = material(Color.WHITE if mm.use_colors else color, mm.use_colors)
 	return mmi
 
 
-func _material(color: Color) -> StandardMaterial3D:
+static func material(color: Color, vertex_colors := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
+	m.vertex_color_use_as_albedo = vertex_colors
 	m.roughness = 0.9
 	return m
