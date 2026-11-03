@@ -17,8 +17,11 @@ const FOCUS_SMOOTH := 4.0      # how fast the camera moves over to a new leader
 const ORBIT_S := 1.2           # time for the quarter turn round the jumpers
 const FRONT_M := 6.0           # how far down the ramp the front view stands
 const ORBIT_LIFT := 1.0        # the camera rises this much over the quarter turn
+const CLEARANCE := 3.0         # the camera never gets closer to the snow than this
+const SETTLE := 1.5            # how fast it eases back down once the snow drops away
 
 var race: Race
+var hill: Hill3D
 var details: HillDetails
 var jumpers: Array[Jumper3D] = []
 var camera: Camera3D
@@ -32,12 +35,13 @@ var focus_blend := Vector3.ZERO
 var cam_offset := Vector3.ZERO
 var look_offset := Vector3.ZERO
 var orbit := 0.0               # 0 facing the jumpers, 1 a quarter turn round: then cut
+var lift := 0.0                # extra height keeping the camera above the snow
 
 
 func _ready() -> void:
 	race = Race.new()
 	add_child(race)
-	var hill := Hill3D.new()
+	hill = Hill3D.new()
 	hill.profile = race.hill
 	add_child(hill)
 	details = HillDetails.new()
@@ -89,7 +93,7 @@ func _process(delta: float) -> void:
 		k = 1.0                    # the orbit is smooth already, and the cut is a cut
 	cam_offset = cam_offset.lerp(_camera_offset(), k)
 	look_offset = look_offset.lerp(_look_offset(), k)
-	_place_camera()
+	_place_camera(delta)
 	hud.refresh(race)
 
 
@@ -101,9 +105,9 @@ func _focus_point() -> Vector3:
 func _camera_offset() -> Vector3:
 	match focus.state:
 		Jump.State.FLIGHT:
-			return Vector3(-9, 1.5, 7.5)   # level with the jumper, so the drop shows
+			return Vector3(-6, 3, 9)     # about level with the jumper, so the drop shows
 		Jump.State.LANDED:
-			return Vector3(-4, 3, 12)
+			return Vector3(-6, 5, 12)
 	var a := focus.angle
 	var downhill := Vector3(cos(a), -sin(a), 0)
 	var up := Vector3(sin(a), cos(a), 0)
@@ -138,9 +142,14 @@ func _circling() -> bool:
 	return _at_start() and orbit < 1.0
 
 
-func _place_camera() -> void:
+## Puts the camera at its offset, lifted at once if the snow would cover it
+## (behind and beside a low jumper the hill is higher), easing back down after.
+func _place_camera(delta := 0.0) -> void:
 	var at := _focus_point()
-	camera.position = at + cam_offset
+	var spot := at + cam_offset
+	var need := maxf(hill.height(spot.x, spot.z) + CLEARANCE - spot.y, 0.0)
+	lift = need if need > lift else lerpf(lift, need, 1.0 - exp(-SETTLE * delta))
+	camera.position = spot + Vector3(0, lift, 0)
 	camera.look_at(at + look_offset)
 
 
@@ -148,6 +157,7 @@ func _snap_camera() -> void:
 	focus = race.leader()
 	focus_blend = Vector3.ZERO
 	orbit = 0.0
+	lift = 0.0
 	cam_offset = _camera_offset()
 	look_offset = _look_offset()
 	_place_camera()
