@@ -1,12 +1,24 @@
 # ski3000
 
-Live readout of a Wii Balance Board on a Raspberry Pi: the four corner load
-sensors, the total weight, and the center of mass, updated on a single line.
+A ski jump game played on a Wii Balance Board, in the spirit of the Wii Fit
+mini game, running on a Raspberry Pi. One board per player (single player for
+now).
+
+The repo has three parts:
+
+| Part | What it does |
+| --- | --- |
+| [balance.py](balance.py) | Live readout of the board in the terminal: four corners, total weight, center of mass. Use it to check the board works. |
+| [balance_bridge.py](balance_bridge.py) | Reads every connected board and streams it to the game over UDP (port 4242). |
+| [game/](game/) | The game, a [Godot 4.7](https://godotengine.org) project. |
 
 ```
-     TL     TR     BL     BR |   Total |   X cm   Y cm
-   18.2   19.5   16.9   17.3 |    71.9 |   +0.5   +0.9
+[Balance Board] --Bluetooth--> balance_bridge.py --UDP :4242--> Godot game
 ```
+
+The game never talks to the board directly, so you can run the game on your
+computer while the bridge runs on the Pi, or play with the keyboard and no
+board at all.
 
 ## Requirements
 
@@ -75,7 +87,7 @@ or copy it from your computer:
 scp -r ski3000 pi@<pi-address>:~/
 ```
 
-## 4. Run
+## 4. Check the board
 
 **Keep the board empty when starting**: the script spends 2 seconds measuring
 each corner and subtracts that offset (tare) from every later reading.
@@ -86,6 +98,11 @@ python3 balance.py
 ```
 
 Stop with `Ctrl+C`.
+
+```
+     TL     TR     BL     BR |   Total |   X cm   Y cm
+   18.2   19.5   16.9   17.3 |    71.9 |   +0.5   +0.9
+```
 
 ## Reading the output
 
@@ -99,6 +116,78 @@ Stop with `Ctrl+C`.
 Below 2 kg the center of mass shows `--`, since the ratio is only noise with
 nobody on the board.
 
+## The game
+
+### How to play
+
+1. **Step on the board** and hold still while it weighs you.
+2. **Crouch** during the countdown and **keep your balance centered** (the
+   marker inside the green band on the right) all the way down the in-run.
+   Leaning forward or back slows you down.
+3. **Stand up quickly at the end of the ramp.** Standing up pushes the load
+   on the board well above your body weight, and that spike is the jump. Push
+   in the last 4 m for a perfect take-off; too early or too late and you
+   barely fly.
+4. **Hold steady in the air.** Leaning costs distance, and landing with a
+   big lean is a fall.
+5. **Step off the board** to jump again.
+
+Without a board, player 1 uses the keyboard: Up/Down to balance (the lean
+drifts on its own, so keep correcting it), Space to push off, Enter to jump
+again.
+
+### Develop on your computer
+
+Install [Godot 4.7](https://godotengine.org/download), open
+`game/project.godot`, and press Play (F5). It runs with the keyboard.
+
+To use the real board while developing, run the bridge on the Pi and point it
+at your computer (both on the same network):
+
+```bash
+python3 balance_bridge.py --host <your-computer-ip>
+```
+
+### Run it on the Pi
+
+The game needs a desktop session (Wayland or X11). Raspberry Pi OS with
+desktop works; on Raspberry Pi OS Lite, install a desktop or a kiosk
+compositor such as `cage` first. A Pi 4 or 5 is recommended.
+
+1. In Godot, open **Editor > Manage Export Templates** and download the
+   templates for 4.7.2 (once).
+2. **Project > Export**, select the **Raspberry Pi** preset (Linux, arm64),
+   and click **Export Project**. It writes `build/ski3000.arm64`.
+3. Copy the repo with the `build/` folder to the Pi.
+4. With the board connected and **empty**, run:
+
+```bash
+./play.sh
+```
+
+`play.sh` starts the bridge (which tares each board), runs the game, and
+stops the bridge when the game exits.
+
+### Tuning
+
+The gameplay constants are at the top of
+[game/scripts/main.gd](game/scripts/main.gd): push-off sensitivity
+(`PUSH_RATIO`), the take-off window, how much lean is tolerated
+(`DEAD_ZONE`), and the flight physics. Board-specific settings are in
+[game/scripts/board_input.gd](game/scripts/board_input.gd):
+
+- `LEAN_RANGE_CM`: how far you have to shift your weight for a full lean.
+- `LEAN_SIGN`: set to `-1.0` if leaning on your toes shows as leaning back
+  (it depends on which way you face the board).
+
+Jump results are printed to the console, which helps when tuning on the Pi.
+
+### Multiplayer
+
+The bridge already handles up to four boards: each new board gets the lowest
+free player number, and its datagrams carry that number. The game itself is
+single player for now and reads player 1.
+
 ## Troubleshooting
 
 - **Board not found**: it fell asleep or disconnected. Press the front button
@@ -109,3 +198,8 @@ nobody on the board.
   driver's idea of "top" and "left". Flip the sign in the `x =` / `y =` lines,
   or swap the labels in `CODES`.
 - **`python: command not found`**: use `python3`.
+- **The game ignores the board**: check the bridge prints `Player 1: ready`,
+  and that `--host` points at the machine running the game. A firewall on
+  that machine can block UDP port 4242.
+- **Jumps trigger by themselves, or not at all**: lower or raise
+  `PUSH_RATIO` in `main.gd`.

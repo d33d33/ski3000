@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Stream every connected Wii Balance Board to the game over UDP.
+
+Each board update becomes one JSON datagram:
+
+    {"player": 1, "total": 71.9, "x": 0.5, "y": 0.9}
+
+total is in kg, x / y are the center of mass in cm from the middle of the
+board (0 with nobody on it). Boards are picked up as they connect, and each
+one gets the lowest free player number.
+"""
+import argparse
+import json
+import select
+import socket
+import time
+
+from evdev import InputDevice, list_devices, ecodes
+
+from balance import CODES, center_of_mass, tare
+
+RESCAN_S = 2.0  # how often to look for newly connected boards
+
+
+class Board:
+    def __init__(self, dev, player):
+        self.dev = dev
+        self.player = player
+        self.offset = tare(dev)
+        self.c = dict.fromkeys(self.offset, 0.0)
+
+
+def event_number(path):
+    return int(path.rsplit("event", 1)[1])
+
+
+def scan(boards, max_players):
+    """Open boards that are not open yet, taring each one."""
+    open_paths = {b.dev.path for b in boards.values()}
+    for path in sorted(list_devices(), key=event_number):
+        if path in open_paths:
+            continue
+        dev = InputDevice(path)
+        if "Balance Board" not in dev.name:
+            dev.close()
+            continue
+        free = set(range(1, max_players + 1)) - {b.player for b in boards.values()}
+        if not free:
+            dev.close()
+            return
+        player = min(free)
+        print(f"Player {player}: board found on {path}, taring - keep it empty...")
+        boards[dev.fd] = Board(dev, player)
+        print(f"Player {player}: ready")
+
+
+def send(sock, target, board):
+    xy = center_of_mass(board.c) or (0.0, 0.0)
+    msg = {
+        "player": board.player,
+        "total": round(sum(board.c.values()), 2),
+        "x": round(xy[0], 2),
+        "y": round(xy[1], 2),
+    }
+    sock.sendto(json.dumps(msg).encode(), target)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="machine running the game (default: this one)")
+    parser.add_argument("--port", type=int, default=4242)
+    parser.add_argument("--players", type=int, default=4,
+                        help="maximum number of boards (default: 4)")
+    args = parser.parse_args()
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    target = (args.host, args.port)
+    boards = {}  # fd -> Board
+    next_scan = 0.0
+
+    print(f"Sending to {args.host}:{args.port}. Waiting for Balance Boards...")
+    while True:
+        if time.monotonic() >= next_scan and len(boards) < args.players:
+            scan(boards, args.players)
+            next_scan = time.monotonic() + RESCAN_S
+
+        ready, _, _ = select.select([b.dev for b in boards.values()], [], [], 0.2)
+        for dev in ready:
+            board = boards[dev.fd]
+            try:
+                events = list(dev.read())
+            except OSError:
+                print(f"Player {board.player}: board disconnected")
+                del boards[dev.fd]
+                dev.close()
+                continue
+            for e in events:
+                if e.type == ecodes.EV_ABS and e.code in CODES:
+                    name = CODES[e.code]
+                    board.c[name] = e.value / 100 - board.offset[name]
+                elif e.type == ecodes.EV_SYN:
+                    send(sock, target, board)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print()

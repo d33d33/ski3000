@@ -44,6 +44,20 @@ def tare(dev, seconds=2.0):
     return {k: sums[k] / n for k in sums}
 
 
+def center_of_mass(c):
+    """(x, y) in cm from the middle of the board, or None with nobody on it."""
+    total = sum(c.values())
+    if total < MIN_KG:
+        return None
+    right = c["TR"] + c["BR"]
+    left = c["TL"] + c["BL"]
+    top = c["TL"] + c["TR"]
+    bottom = c["BL"] + c["BR"]
+    x = (right - left) / total * SPAN_X / 2
+    y = (top - bottom) / total * SPAN_Y / 2
+    return x, y
+
+
 def main():
     dev = find_board()
     c = {"TL": 0.0, "TR": 0.0, "BL": 0.0, "BR": 0.0}
@@ -60,14 +74,9 @@ def main():
             c[name] = event.value / 100 - offset[name]  # driver reports 10 g steps
         elif event.type == ecodes.EV_SYN:
             total = sum(c.values())
-            if total >= MIN_KG:
-                right = c["TR"] + c["BR"]
-                left = c["TL"] + c["BL"]
-                top = c["TL"] + c["TR"]
-                bottom = c["BL"] + c["BR"]
-                x = (right - left) / total * SPAN_X / 2
-                y = (top - bottom) / total * SPAN_Y / 2
-                com = f"{x:+7.1f}{y:+7.1f}"
+            xy = center_of_mass(c)
+            if xy:
+                com = f"{xy[0]:+7.1f}{xy[1]:+7.1f}"
             else:
                 com = f"{'--':>7}{'--':>7}"
 
