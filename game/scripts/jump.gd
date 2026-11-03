@@ -13,6 +13,7 @@ const HillProfile = preload("res://scripts/hill_profile.gd")
 
 enum State { WAITING, WEIGHING, READY, COUNTDOWN, INRUN, FLIGHT, LANDED }
 enum Pose { CROUCH, STAND, FLY, FALLEN, SIT, CHEER }
+enum Level { EASY, MEDIUM, HARD }
 
 const G := 9.81
 
@@ -20,14 +21,27 @@ const STEP_ON_KG := 10.0       # more than this on the board = someone is on it
 const WEIGH_S := 1.5
 const COUNTDOWN_S := 3.0
 
+# Difficulty, from the weight measured at the weigh-in: the lighter (younger)
+# the player, the more forgiving the jump. Medium is the base tuning.
+#   dead_zone   this close to the target lean costs nothing
+#   perfect_m   a push in the last metres before the lip is perfect
+#   push_ratio  load / body weight that counts as a push-off
+#   sink        the glide sinks this much faster at full lean
+#   crash       landing this far off the target lean is a fall
+const EASY_BELOW_KG := 22.0
+const HARD_ABOVE_KG := 50.0
+const LEVELS := {
+	Level.EASY: {name = "Easy", dead_zone = 0.3, perfect_m = 7.0, push_ratio = 1.15, sink = 2.5, crash = 1.0},
+	Level.MEDIUM: {name = "Medium", dead_zone = 0.15, perfect_m = 4.0, push_ratio = 1.25, sink = 5.0, crash = 0.7},
+	Level.HARD: {name = "Hard", dead_zone = 0.1, perfect_m = 2.5, push_ratio = 1.25, sink = 6.5, crash = 0.55},
+}
+
 # In-run
 const FRICTION := 0.03
 const INRUN_DRAG := 0.0025     # air drag per metre, crouched and centered
 const WOBBLE_DRAG := 0.004     # extra drag at full lean
 const STAND_DRAG := 0.004      # extra drag after standing up too early
 const PUSH_WINDOW_M := 10.0    # a push in the last metres before the lip counts
-const PERFECT_M := 4.0         # ...and in the very last ones it is perfect
-const PUSH_RATIO := 1.25       # load / body weight that counts as a push-off
 const PUSH_REARM := 1.1        # load / body weight to drop under before the next push
 
 # Flight, measured as height above the slope. A perfect jump flies ~340 m,
@@ -36,16 +50,14 @@ const POP_SPEED := 14.0        # m/s up off the slope after a perfect push
 const POP_MIN := 0.3           # share of it you get with no push at all
 const POP_GRAVITY := 5.0       # m/s² slowing the pop
 const GLIDE_GRAVITY := 0.85    # m/s² pulling you back down while gliding
-const WOBBLE_SINK := 5.0       # glide sinks this much faster at full lean...
-const LATE_SINK := 1.5         # ...and this much faster after a bad push
+const LATE_SINK := 1.5         # the glide sinks this much faster after a bad push
 const GLIDE_BOOST := 4.0       # m/s added to the glide by a perfect push
-const DEAD_ZONE := 0.15        # this close to the target lean costs nothing
 const FLIGHT_LEAN := 0.5       # in the air the target is this far forward, on the toes
-const CRASH_LEAN := 0.7        # landing this far off the target is a fall
 const OUTRUN_BRAKE := 6.0      # m/s² after landing
 
 var player := 1
 var hill: HillProfile          # shared by all players, set before adding the node
+var level := Level.MEDIUM      # set at the weigh-in
 
 # What the views draw
 var pos := Vector2.ZERO        # feet, in the profile plane
@@ -116,6 +128,7 @@ func _physics_process(delta: float) -> void:
 				weigh_n += 1
 				if state_time >= WEIGH_S:
 					body_weight = weigh_sum / weigh_n
+					level = level_for(body_weight)
 					_enter(State.READY)
 		State.READY:
 			if total < STEP_ON_KG:
@@ -141,15 +154,16 @@ func message() -> String:
 		State.WAITING:
 			return "Step on your board!"
 		State.WEIGHING:
-			return "Hold still... %d kg" % roundi(BoardInput.total(player))
+			var kg: float = BoardInput.total(player)
+			return "Hold still... %d kg (%s)" % [roundi(kg), LEVELS[level_for(kg)].name]
 		State.READY, State.COUNTDOWN:
 			return "Ready!"
 		State.INRUN:
 			return "Too early!" if pushed_early else "Stand up at the lip!"
 		State.FLIGHT:
-			if lean < FLIGHT_LEAN - DEAD_ZONE:
+			if lean < FLIGHT_LEAN - dead_zone():
 				return feedback + "\nLean forward!"
-			if lean > FLIGHT_LEAN + DEAD_ZONE:
+			if lean > FLIGHT_LEAN + dead_zone():
 				return feedback + "\nNot so far!"
 			return feedback + "\nHold it!"
 		State.LANDED:
@@ -208,7 +222,8 @@ func _inrun(delta: float, total: float) -> void:
 	if _pushed(total) and not pushed and not pushed_early:
 		if to_lip <= PUSH_WINDOW_M:
 			# The jump itself happens at the lip, whenever the push came.
-			var late := clampf((to_lip - PERFECT_M) / (PUSH_WINDOW_M - PERFECT_M), 0.0, 1.0)
+			var perfect_m: float = LEVELS[level].perfect_m
+			var late := clampf((to_lip - perfect_m) / (PUSH_WINDOW_M - perfect_m), 0.0, 1.0)
 			quality = 1.0 - 0.5 * late
 			pushed = true
 		else:
@@ -232,7 +247,7 @@ func _pushed(total: float) -> bool:
 	var ratio := total / body_weight
 	if ratio < PUSH_REARM:
 		push_armed = true
-	elif push_armed and ratio > PUSH_RATIO:
+	elif push_armed and ratio > LEVELS[level].push_ratio:
 		push_armed = false
 		return true
 	return false
@@ -253,7 +268,7 @@ func _take_off(q: float, text: String) -> void:
 func _flight(delta: float) -> void:
 	var gravity := POP_GRAVITY
 	if climb <= 0.0:
-		gravity = GLIDE_GRAVITY * (1.0 + WOBBLE_SINK * _wobble(lean)) \
+		gravity = GLIDE_GRAVITY * (1.0 + LEVELS[level].sink * _wobble(lean)) \
 				* (1.0 + LATE_SINK * (1.0 - quality))
 	climb -= gravity * delta
 	height += climb * delta
@@ -272,7 +287,7 @@ func _flight(delta: float) -> void:
 func _land() -> void:
 	pos = Vector2(fly_x, hill.landing_y(fly_x))
 	distance = hill.landing_distance(fly_x)
-	fell = absf(lean - target_lean()) > CRASH_LEAN   # leaning back on landing
+	fell = absf(lean - target_lean()) > LEVELS[level].crash   # leaning back on landing
 	record = not fell and distance > best
 	if record:
 		best = distance
@@ -294,6 +309,20 @@ func target_lean() -> float:
 	return FLIGHT_LEAN if state == State.FLIGHT else 0.0
 
 
+## How close to the target lean counts as on it, at this player's level.
+func dead_zone() -> float:
+	return LEVELS[level].dead_zone
+
+
+static func level_for(kg: float) -> Level:
+	if kg < EASY_BELOW_KG:
+		return Level.EASY
+	if kg > HARD_ABOVE_KG:
+		return Level.HARD
+	return Level.MEDIUM
+
+
 ## How far off the target a lean is, from 0 (inside the dead zone) to 1.
 func _wobble(l: float) -> float:
-	return minf(maxf(absf(l - target_lean()) - DEAD_ZONE, 0.0) / (1.0 - DEAD_ZONE), 1.0)
+	var zone := dead_zone()
+	return minf(maxf(absf(l - target_lean()) - zone, 0.0) / (1.0 - zone), 1.0)

@@ -9,7 +9,7 @@ const TIMEOUT_MS := 500        # no packet for this long = board gone
 const LEAN_RANGE_CM := 6.0     # center-of-mass shift that counts as full lean
 const LEAN_SIGN := 1.0         # flip if leaning on your toes reads as leaning back
 
-const KEYBOARD_WEIGHT := 70.0
+const KEYBOARD_WEIGHT := 40.0      # medium difficulty
 const KEYBOARD_PUSH_S := 0.25
 # Per player: lean forward, lean back, push off
 const KEYS := {

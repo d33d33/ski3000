@@ -42,7 +42,6 @@ func _ready() -> void:
 		add_child(panel)
 
 		var meter := BalanceMeter.new()
-		meter.dead_zone = Jump.DEAD_ZONE
 		meter.color = Race.COLORS[i]
 		meter.anchor_top = 0.5
 		meter.anchor_bottom = 0.5
@@ -68,6 +67,7 @@ func refresh(race: Race) -> void:
 		meters[i].visible = playing
 		meters[i].lean = jump.lean
 		meters[i].target = jump.target_lean()
+		meters[i].dead_zone = jump.dead_zone()
 		meters[i].queue_redraw()
 		if not playing:
 			panels[i].text = "Player %d\nStep on board %d to play,\nor keyboard: %s" \
@@ -75,5 +75,8 @@ func refresh(race: Race) -> void:
 			continue
 		var source: String = "Balance Board" if BoardInput.has_board(jump.player) \
 				else "Keyboard: " + BoardInput.KEY_HINTS[jump.player]
-		panels[i].text = "Player %d\n%s\nSpeed %d km/h   Best %.1f m\n%s" \
-				% [jump.player, jump.message(), roundi(jump.speed_kmh()), jump.best, source]
+		var title := "Player %d" % jump.player
+		if jump.state >= Jump.State.READY:
+			title += "  -  " + Jump.LEVELS[jump.level].name
+		panels[i].text = "%s\n%s\nSpeed %d km/h   Best %.1f m\n%s" \
+				% [title, jump.message(), roundi(jump.speed_kmh()), jump.best, source]

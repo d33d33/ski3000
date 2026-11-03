@@ -138,6 +138,17 @@ nobody on the board.
 The flight is arcade, tuned for kids rather than for physics: an average
 jump goes about 170 m, a perfect one past the gold line at 340 m. The red
 line at 240 m is the K-point.
+
+The weigh-in also sets each player's difficulty, shown next to their name:
+
+| Level | Weight | What changes |
+| --- | --- | --- |
+| Easy | under 22 kg | Twice the balance tolerance, a perfect take-off anywhere in the last 7 m, a gentler stand-up counts as a push, leaning costs less in the air, and falls only when leaning far back. |
+| Medium | 22 to 50 kg | The base tuning. |
+| Hard | over 50 kg | Tighter balance, a perfect take-off only in the last 2.5 m, leaning costs more, and falls come sooner. |
+
+A perfect jump flies just as far at every level; the easier ones forgive
+more mistakes. Keyboard players count as 40 kg, so Medium.
 5. **Step off the board** to jump again.
 
 Up to two players race side by side, one board each: player 1 in blue on
@@ -212,12 +223,14 @@ stops the bridge when the game exits.
 ### Tuning
 
 The gameplay constants are at the top of
-[game/scripts/jump.gd](game/scripts/jump.gd): push-off sensitivity
-(`PUSH_RATIO`), the take-off window, how much lean is tolerated
-(`DEAD_ZONE`), how far forward to lean in the air (`FLIGHT_LEAN`), and the
-flight: `POP_SPEED` for how high a good push sends
-you, `GLIDE_GRAVITY` for how long you glide, `WOBBLE_SINK` for how much
-balance matters. The hill's size and the K-point / gold line are in
+[game/scripts/jump.gd](game/scripts/jump.gd). `LEVELS` holds what differs
+between Easy, Medium and Hard: how much lean is tolerated (`dead_zone`), the
+perfect take-off zone (`perfect_m`), push-off sensitivity (`push_ratio`),
+how much balance matters in the air (`sink`) and when a landing is a fall
+(`crash`); `EASY_BELOW_KG` and `HARD_ABOVE_KG` set the weights. The rest is
+shared: the take-off window, how far forward to lean in the air
+(`FLIGHT_LEAN`), and the flight: `POP_SPEED` for how high a good push sends
+you, `GLIDE_GRAVITY` for how long you glide. The hill's size and the K-point / gold line are in
 [game/scripts/hill_profile.gd](game/scripts/hill_profile.gd).
 Board-specific settings are in
 [game/scripts/board_input.gd](game/scripts/board_input.gd):
@@ -257,4 +270,4 @@ keys in [board_input.gd](game/scripts/board_input.gd).
   and that `--host` points at the machine running the game. A firewall on
   that machine can block UDP port 4242.
 - **Jumps trigger by themselves, or not at all**: lower or raise
-  `PUSH_RATIO` in `jump.gd`.
+  `push_ratio` for that player's level in `LEVELS`, in `jump.gd`.
