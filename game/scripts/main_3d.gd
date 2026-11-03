@@ -1,7 +1,8 @@
 extends Node3D
 ## 3D view of the jump, with a camera that follows like the Wii Fit one:
-## facing the jumper on the start bar, circling round behind once they are
-## ready, following down the in-run and swinging to the side in the air.
+## facing the jumper on the start bar, a quarter turn round them once they
+## are ready, then a cut to behind them for the in-run, swinging to the side
+## in the air.
 
 const Jump = preload("res://scripts/jump.gd")
 const Hill3D = preload("res://scripts/hill_3d.gd")
@@ -11,11 +12,12 @@ const Hud = preload("res://scripts/hud.gd")
 
 const SHADOWS := true          # turn off if the Pi struggles
 const CAMERA_SMOOTH := 2.5     # higher = camera reaches its new spot faster
-const ORBIT_S := 2.0           # time to circle from the front to behind the jumper
+const ORBIT_S := 1.2           # time for the quarter turn round the jumper
 const FRONT_M := 6.0           # how far down the ramp the front view stands
-const ORBIT_LIFT := 1.5        # the camera rises this much halfway round, over the stairs
+const ORBIT_LIFT := 1.0        # the camera rises this much over the quarter turn
 
 var jump: Jump
+var details: HillDetails
 var jumper: Jumper3D
 var camera: Camera3D
 var hud: Hud
@@ -24,7 +26,7 @@ var hud: Hud
 # swings between shots instead of cutting.
 var cam_offset := Vector3.ZERO
 var look_offset := Vector3.ZERO
-var orbit := 0.0               # start orbit: 0 facing the jumper, 1 behind them
+var orbit := 0.0               # 0 facing the jumper, 1 a quarter turn round: then cut
 
 
 func _ready() -> void:
@@ -33,7 +35,7 @@ func _ready() -> void:
 	var hill := Hill3D.new()
 	hill.profile = jump.hill
 	add_child(hill)
-	var details := HillDetails.new()
+	details = HillDetails.new()
 	details.hill = hill
 	add_child(details)
 	jumper = Jumper3D.new()
@@ -57,15 +59,18 @@ func _process(delta: float) -> void:
 	jumper.lean = jump.lean
 	jumper.slope = jump.angle
 
-	# Once the player is ready (later: all players), circle round behind
+	# Once the player is ready (later: all players), start circling. After the
+	# quarter turn the camera cuts to behind the jumper, and the start house,
+	# which would be in the way there, is hidden until the next run.
 	if jump.state == Jump.State.WAITING or jump.state == Jump.State.WEIGHING:
 		orbit = 0.0
 	else:
 		orbit = minf(orbit + delta / ORBIT_S, 1.0)
+	details.start_house.visible = orbit < 1.0
 
 	var k := 1.0 - exp(-CAMERA_SMOOTH * delta)
 	if _at_start():
-		k = 1.0                    # the orbit is smooth already
+		k = 1.0                    # the orbit is smooth already, and the cut is a cut
 	cam_offset = cam_offset.lerp(_camera_offset(), k)
 	look_offset = look_offset.lerp(_look_offset(), k)
 	_place_camera(feet)
@@ -78,15 +83,16 @@ func _camera_offset() -> Vector3:
 			return Vector3(-9, 1.5, 7.5)   # level with the jumper, so the drop shows
 		Jump.State.LANDED:
 			return Vector3(-4, 3, 12)
-	# Behind and above, in the frame of the slope. At the start, the camera
-	# gets there by circling from the front, round the jumper's left.
 	var a := jump.angle
 	var downhill := Vector3(cos(a), -sin(a), 0)
 	var up := Vector3(sin(a), cos(a), 0)
-	var e := smoothstep(0.0, 1.0, orbit) if _at_start() else 1.0
-	var turn := PI * e
-	var around := downhill * cos(turn) + Vector3.BACK * sin(turn)
-	return around * lerpf(FRONT_M, 6.0, e) + up * (2.2 + ORBIT_LIFT * sin(turn))
+	if _circling():
+		# Facing the jumper on the bar, then round their left
+		var turn := PI * 0.5 * smoothstep(0.0, 1.0, orbit)
+		var around := downhill * cos(turn) + Vector3.BACK * sin(turn)
+		return around * FRONT_M + up * (2.2 + ORBIT_LIFT * sin(turn))
+	# Behind and above, in the frame of the slope
+	return -downhill * 6.0 + up * 2.2
 
 
 func _look_offset() -> Vector3:
@@ -96,17 +102,19 @@ func _look_offset() -> Vector3:
 		Jump.State.LANDED:
 			return Vector3(0, 0.8, 0)
 	var a := jump.angle
-	var ahead := Vector3(cos(a), -sin(a), 0) * 10.0 + Vector3(0, 0.8, 0)
-	if not _at_start():
-		return ahead
-	var chest := Vector3(Jumper3D.SEAT_HIP.x, 1.1, 0)   # the sitting jumper
-	var e := smoothstep(0.0, 1.0, orbit)
-	return chest.lerp(ahead, e * e * e)   # keep the jumper in view most of the way round
+	if _circling():
+		return Vector3(Jumper3D.SEAT_HIP.x, 1.1, 0)   # the sitting jumper
+	return Vector3(cos(a), -sin(a), 0) * 10.0 + Vector3(0, 0.8, 0)
 
 
 ## Still at the top: on the bar or in the countdown.
 func _at_start() -> bool:
 	return jump.state <= Jump.State.COUNTDOWN
+
+
+## At the top and not cut to behind the jumper yet.
+func _circling() -> bool:
+	return _at_start() and orbit < 1.0
 
 
 func _place_camera(feet: Vector3) -> void:

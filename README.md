@@ -122,7 +122,7 @@ nobody on the board.
 
 1. **Step on the board** and hold still while it weighs you. Your jumper waits
    on the start bar and cheers when you step on; once you are weighed the
-   camera circles round behind them.
+   camera turns round them and cuts to the view down the in-run.
 2. **Crouch** during the countdown and **keep your balance centered** (the
    marker inside the green band on the right) all the way down the in-run.
    Leaning forward or back slows you down.
