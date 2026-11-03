@@ -130,8 +130,10 @@ nobody on the board.
    on the board well above your body weight, and that spike is the jump. A
    push in the last 4 m is a perfect take-off and pops you high off the lip;
    too early or too late and you still fly, just not as far.
-4. **Hold steady in the air.** You glide high above the slope, and the
-   steadier you stay the slower you sink. Landing with a big lean is a fall.
+4. **Lean forward in the air**, onto your toes, like a real ski jumper over
+   their skis: the green band on the gauge moves up to show where. Holding
+   the marker in it makes you glide furthest; staying centered or leaning
+   too far costs distance, and landing leaning back is a fall.
 
 The flight is arcade, tuned for kids rather than for physics: an average
 jump goes about 170 m, a perfect one past the gold line at 340 m. The red
@@ -212,7 +214,8 @@ stops the bridge when the game exits.
 The gameplay constants are at the top of
 [game/scripts/jump.gd](game/scripts/jump.gd): push-off sensitivity
 (`PUSH_RATIO`), the take-off window, how much lean is tolerated
-(`DEAD_ZONE`), and the flight: `POP_SPEED` for how high a good push sends
+(`DEAD_ZONE`), how far forward to lean in the air (`FLIGHT_LEAN`), and the
+flight: `POP_SPEED` for how high a good push sends
 you, `GLIDE_GRAVITY` for how long you glide, `WOBBLE_SINK` for how much
 balance matters. The hill's size and the K-point / gold line are in
 [game/scripts/hill_profile.gd](game/scripts/hill_profile.gd).

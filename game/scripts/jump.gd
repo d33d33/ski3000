@@ -39,8 +39,9 @@ const GLIDE_GRAVITY := 0.85    # m/s² pulling you back down while gliding
 const WOBBLE_SINK := 5.0       # glide sinks this much faster at full lean...
 const LATE_SINK := 1.5         # ...and this much faster after a bad push
 const GLIDE_BOOST := 4.0       # m/s added to the glide by a perfect push
-const DEAD_ZONE := 0.15        # lean this small costs nothing
-const CRASH_LEAN := 0.7        # landing with more lean than this is a fall
+const DEAD_ZONE := 0.15        # this close to the target lean costs nothing
+const FLIGHT_LEAN := 0.5       # in the air the target is this far forward, on the toes
+const CRASH_LEAN := 0.7        # landing this far off the target is a fall
 const OUTRUN_BRAKE := 6.0      # m/s² after landing
 
 var player := 1
@@ -146,7 +147,11 @@ func message() -> String:
 		State.INRUN:
 			return "Too early!" if pushed_early else "Stand up at the lip!"
 		State.FLIGHT:
-			return feedback + "\nHold steady!"
+			if lean < FLIGHT_LEAN - DEAD_ZONE:
+				return feedback + "\nLean forward!"
+			if lean > FLIGHT_LEAN + DEAD_ZONE:
+				return feedback + "\nNot so far!"
+			return feedback + "\nHold it!"
 		State.LANDED:
 			return result()
 	return ""
@@ -267,7 +272,7 @@ func _flight(delta: float) -> void:
 func _land() -> void:
 	pos = Vector2(fly_x, hill.landing_y(fly_x))
 	distance = hill.landing_distance(fly_x)
-	fell = absf(lean) > CRASH_LEAN
+	fell = absf(lean - target_lean()) > CRASH_LEAN   # leaning back on landing
 	record = not fell and distance > best
 	if record:
 		best = distance
@@ -284,6 +289,11 @@ func _outrun(delta: float) -> void:
 	angle = a
 
 
-## How badly off-center a lean is, from 0 (inside the dead zone) to 1.
+## The lean to hold right now: centered on the in-run, forward in the air.
+func target_lean() -> float:
+	return FLIGHT_LEAN if state == State.FLIGHT else 0.0
+
+
+## How far off the target a lean is, from 0 (inside the dead zone) to 1.
 func _wobble(l: float) -> float:
-	return maxf(absf(l) - DEAD_ZONE, 0.0) / (1.0 - DEAD_ZONE)
+	return minf(maxf(absf(l - target_lean()) - DEAD_ZONE, 0.0) / (1.0 - DEAD_ZONE), 1.0)

@@ -67,6 +67,7 @@ func refresh(race: Race) -> void:
 		var playing := jump.is_present() or jump.is_racing()
 		meters[i].visible = playing
 		meters[i].lean = jump.lean
+		meters[i].target = jump.target_lean()
 		meters[i].queue_redraw()
 		if not playing:
 			panels[i].text = "Player %d\nStep on board %d to play,\nor keyboard: %s" \
