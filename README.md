@@ -10,7 +10,7 @@ The repo has three parts:
 | --- | --- |
 | [balance.py](balance.py) | Live readout of the board in the terminal: four corners, total weight, center of mass. Use it to check the board works. |
 | [balance_bridge.py](balance_bridge.py) | Reads every connected board and streams it to the game over UDP (port 4242). |
-| [game/](game/) | The game, a [Godot 4.7](https://godotengine.org) project. |
+| [game/](game/) | The game, a [Godot 4.7](https://godotengine.org) project, in 3D with a 2D side view as a fallback. |
 
 ```
 [Balance Board] --Bluetooth--> balance_bridge.py --UDP :4242--> Godot game
@@ -148,6 +148,26 @@ at your computer (both on the same network):
 python3 balance_bridge.py --host <your-computer-ip>
 ```
 
+### How the game is organised
+
+The jump itself is computed on the hill's 2D profile (the hill is symmetric,
+so the physics never needs the third dimension). Two views draw it:
+
+| File | What it is |
+| --- | --- |
+| [jump.gd](game/scripts/jump.gd) | One player's game: states, push-off detection, in-run and flight physics. No drawing. |
+| [hill_profile.gd](game/scripts/hill_profile.gd) | The hill's shape: in-run, take-off table, landing slope, distances. |
+| [main_3d.gd](game/scripts/main_3d.gd) | The 3D view (default): chase camera, sky, sun. Uses [hill_3d.gd](game/scripts/hill_3d.gd) and [jumper_3d.gd](game/scripts/jumper_3d.gd). |
+| [main_2d.gd](game/scripts/main_2d.gd) | The 2D side view. Uses [hill_2d.gd](game/scripts/hill_2d.gd) and [jumper_2d.gd](game/scripts/jumper_2d.gd). |
+| [hud.gd](game/scripts/hud.gd) | Text and balance gauge, shared by both views. |
+
+The whole 3D world is generated from the profile in code, with no imported
+models, so changing the hill in `hill_profile.gd` reshapes everything.
+
+To play the 2D view, open `game/scenes/main_2d.tscn` in the editor and press
+F6 (Run Current Scene), or make it the main scene in **Project > Project
+Settings > Application > Run** before exporting.
+
 ### Run it on the Pi
 
 The game needs a desktop session (Wayland or X11). Raspberry Pi OS with
@@ -171,7 +191,7 @@ stops the bridge when the game exits.
 ### Tuning
 
 The gameplay constants are at the top of
-[game/scripts/main.gd](game/scripts/main.gd): push-off sensitivity
+[game/scripts/jump.gd](game/scripts/jump.gd): push-off sensitivity
 (`PUSH_RATIO`), the take-off window, how much lean is tolerated
 (`DEAD_ZONE`), and the flight physics. Board-specific settings are in
 [game/scripts/board_input.gd](game/scripts/board_input.gd):
@@ -180,13 +200,18 @@ The gameplay constants are at the top of
 - `LEAN_SIGN`: set to `-1.0` if leaning on your toes shows as leaning back
   (it depends on which way you face the board).
 
+If the 3D view is slow on the Pi, set `SHADOWS` to `false` in
+[game/scripts/main_3d.gd](game/scripts/main_3d.gd), or fall back to the 2D
+view.
+
 Jump results are printed to the console, which helps when tuning on the Pi.
 
 ### Multiplayer
 
 The bridge already handles up to four boards: each new board gets the lowest
 free player number, and its datagrams carry that number. The game itself is
-single player for now and reads player 1.
+single player for now: one `jump.gd` node reads player 1, so multiplayer
+means one such node per player.
 
 ## Troubleshooting
 
@@ -202,4 +227,4 @@ single player for now and reads player 1.
   and that `--host` points at the machine running the game. A firewall on
   that machine can block UDP port 4242.
 - **Jumps trigger by themselves, or not at all**: lower or raise
-  `PUSH_RATIO` in `main.gd`.
+  `PUSH_RATIO` in `jump.gd`.

@@ -1,15 +1,16 @@
-extends Node2D
-## Single-player ski jump. Weigh in on the board, stay centered down the
+extends Node
+## One player's ski jump: weigh in on the board, stay centered down the
 ## in-run, push off (stand up quickly) at the end of the ramp, then hold
-## steady in the air.
+## steady in the air. Pure game logic in the hill's 2D profile plane; the
+## 2D and 3D views read pos / angle / pose / lean every frame.
 
-const Hill = preload("res://scripts/hill.gd")
-const Jumper = preload("res://scripts/jumper.gd")
-const BalanceMeter = preload("res://scripts/balance_meter.gd")
+const HillProfile = preload("res://scripts/hill_profile.gd")
 
 enum State { WAITING, WEIGHING, COUNTDOWN, INRUN, FLIGHT, LANDED }
+enum Pose { CROUCH, STAND, FLY, FALLEN }
 
-const PLAYER := 1
+signal run_reset               # back at the start gate; views snap their cameras
+
 const G := 9.81
 
 const STEP_ON_KG := 20.0       # more than this on the board = someone is on it
@@ -35,12 +36,14 @@ const DEAD_ZONE := 0.15        # lean this small costs nothing
 const CRASH_LEAN := 0.7        # landing with more lean than this is a fall
 const OUTRUN_BRAKE := 6.0      # m/s² after landing
 
-var hill: Hill
-var jumper: Jumper
-var camera: Camera2D
-var message: Label
-var stats: Label
-var meter: BalanceMeter
+var player := 1
+var hill := HillProfile.new()
+
+# What the views draw
+var pos := Vector2.ZERO        # feet, in the profile plane
+var angle := 0.0               # skis' angle, radians, positive = nose down
+var pose := Pose.CROUCH
+var lean := 0.0
 
 var state := State.WAITING
 var state_time := 0.0
@@ -63,50 +66,7 @@ var best := 0.0
 
 
 func _ready() -> void:
-	hill = Hill.new()
-	add_child(hill)
-	jumper = Jumper.new()
-	add_child(jumper)
-	camera = Camera2D.new()
-	camera.zoom = Vector2(16, 16)
-	camera.position_smoothing_enabled = true
-	camera.position_smoothing_speed = 6.0
-	add_child(camera)
-	_build_hud()
 	_enter(State.WAITING)
-
-
-func _build_hud() -> void:
-	var ui := CanvasLayer.new()
-	add_child(ui)
-
-	message = Label.new()
-	message.anchor_right = 1.0
-	message.offset_top = 40
-	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message.add_theme_font_size_override("font_size", 44)
-	message.add_theme_constant_override("outline_size", 10)
-	message.add_theme_color_override("font_outline_color", Color.BLACK)
-	ui.add_child(message)
-
-	stats = Label.new()
-	stats.position = Vector2(24, 20)
-	stats.add_theme_font_size_override("font_size", 22)
-	stats.add_theme_constant_override("outline_size", 6)
-	stats.add_theme_color_override("font_outline_color", Color.BLACK)
-	ui.add_child(stats)
-
-	meter = BalanceMeter.new()
-	meter.dead_zone = DEAD_ZONE
-	meter.anchor_left = 1.0
-	meter.anchor_right = 1.0
-	meter.anchor_top = 0.5
-	meter.anchor_bottom = 0.5
-	meter.offset_left = -80
-	meter.offset_right = -44
-	meter.offset_top = -160
-	meter.offset_bottom = 160
-	ui.add_child(meter)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -118,8 +78,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	state_time += delta
-	var total: float = BoardInput.total(PLAYER)
-	var lean: float = BoardInput.lean(PLAYER)
+	var total: float = BoardInput.total(player)
+	lean = BoardInput.lean(player)
 
 	match state:
 		State.WAITING:
@@ -138,15 +98,42 @@ func _physics_process(delta: float) -> void:
 			if state_time >= COUNTDOWN_S:
 				_enter(State.INRUN)
 		State.INRUN:
-			_inrun(delta, total, lean)
+			_inrun(delta, total)
 		State.FLIGHT:
-			_flight(delta, lean)
+			_flight(delta)
 		State.LANDED:
 			_outrun(delta)
-			if state_time > RETRY_S and BoardInput.has_board(PLAYER) and total < STEP_ON_KG:
+			if state_time > RETRY_S and BoardInput.has_board(player) and total < STEP_ON_KG:
 				_enter(State.WAITING)
 
-	_update_view(total, lean)
+
+func speed_kmh() -> float:
+	return (vel.length() if state == State.FLIGHT else speed) * 3.6
+
+
+func message() -> String:
+	match state:
+		State.WAITING:
+			return "Step on the board"
+		State.WEIGHING:
+			return "Hold still... %d kg" % roundi(BoardInput.total(player))
+		State.COUNTDOWN:
+			return "Crouch and stay centered\n%d" % ceili(COUNTDOWN_S - state_time)
+		State.INRUN:
+			return "Too early!" if pushed_early else "Stay centered, stand up at the lip!"
+		State.FLIGHT:
+			return feedback + "\nHold steady!"
+		State.LANDED:
+			var text := "%.1f m" % distance
+			if fell:
+				text += "  Fell!"
+			elif record:
+				text += "  New record!"
+			if state_time > RETRY_S:
+				text += "\nStep off the board to jump again" if BoardInput.has_board(player) \
+						else "\nPress Enter to jump again"
+			return text
+	return ""
 
 
 func _enter(new_state: State) -> void:
@@ -165,18 +152,18 @@ func _enter(new_state: State) -> void:
 func _reset_run() -> void:
 	s = 0.0
 	speed = 0.0
+	vel = Vector2.ZERO
 	quality = 0.0
 	pushed = false
 	pushed_early = false
-	jumper.pose = Jumper.Pose.CROUCH
-	jumper.position = hill.inrun_point(0.0)
-	jumper.rotation = hill.inrun_angle(0.0)
-	camera.position = _camera_target()
-	camera.reset_smoothing()
+	pose = Pose.CROUCH
+	pos = hill.inrun_point(0.0)
+	angle = hill.inrun_angle(0.0)
 	BoardInput.reset_keyboard()
+	run_reset.emit()
 
 
-func _inrun(delta: float, total: float, lean: float) -> void:
+func _inrun(delta: float, total: float) -> void:
 	var a := hill.inrun_angle(s)
 	var drag := INRUN_DRAG + WOBBLE_DRAG * _wobble(lean)
 	if pushed_early:
@@ -193,7 +180,7 @@ func _inrun(delta: float, total: float, lean: float) -> void:
 			pushed = true
 		else:
 			pushed_early = true
-		jumper.pose = Jumper.Pose.STAND
+		pose = Pose.STAND
 	if to_lip <= 0.0:
 		s = hill.inrun_length
 		if pushed:
@@ -202,8 +189,8 @@ func _inrun(delta: float, total: float, lean: float) -> void:
 			_take_off(0.0, "Too early!" if pushed_early else "Too late!")
 		return
 
-	jumper.position = hill.inrun_point(s)
-	jumper.rotation = a
+	pos = hill.inrun_point(s)
+	angle = a
 
 
 ## True once per push-off: the load spikes well above body weight when you
@@ -223,87 +210,44 @@ func _take_off(q: float, text: String) -> void:
 	feedback = text
 	var a := hill.inrun_angle(s)
 	vel = Vector2(cos(a), sin(a)) * speed + Vector2(sin(a), -cos(a)) * PUSH_SPEED * q
-	jumper.position = hill.inrun_point(s)
-	jumper.pose = Jumper.Pose.FLY
+	pos = hill.inrun_point(s)
+	pose = Pose.FLY
 	_enter(State.FLIGHT)
 
 
-func _flight(delta: float, lean: float) -> void:
+func _flight(delta: float) -> void:
 	var bad := _wobble(lean)
 	var sp := vel.length()
 	var drag := AIR_DRAG * (1.0 + 0.5 * bad)
 	var lift := AIR_LIFT * (0.85 + 0.15 * quality) * (1.0 - 0.4 * bad)
 	vel += (Vector2(0, G) - drag * sp * vel + lift * sp * Vector2(vel.y, -vel.x)) * delta
-	jumper.position += vel * delta
-	jumper.rotation = vel.angle() - 0.2
-	if jumper.position.y >= hill.landing_y(jumper.position.x):
-		_land(lean)
+	pos += vel * delta
+	angle = vel.angle() - 0.2
+	if pos.y >= hill.landing_y(pos.x):
+		_land()
 
 
-func _land(lean: float) -> void:
-	var x := jumper.position.x
-	jumper.position.y = hill.landing_y(x)
-	distance = hill.landing_distance(x)
+func _land() -> void:
+	pos.y = hill.landing_y(pos.x)
+	distance = hill.landing_distance(pos.x)
 	fell = absf(lean) > CRASH_LEAN
 	record = not fell and distance > best
 	if record:
 		best = distance
 	speed = vel.length()
 	print("%s %.1f m%s" % [feedback, distance, " (fell)" if fell else ""])
-	jumper.pose = Jumper.Pose.FALLEN if fell else Jumper.Pose.STAND
+	pose = Pose.FALLEN if fell else Pose.STAND
 	_enter(State.LANDED)
 
 
 func _outrun(delta: float) -> void:
 	speed = maxf(speed - OUTRUN_BRAKE * delta, 0.0)
-	var a := hill.landing_angle(jumper.position.x)
-	jumper.position.x += speed * cos(a) * delta
-	jumper.position.y = hill.landing_y(jumper.position.x)
-	jumper.rotation = a
+	var a := hill.landing_angle(pos.x)
+	pos.x += speed * cos(a) * delta
+	pos.y = hill.landing_y(pos.x)
+	angle = a
 
 
 ## How badly off-center a lean is, from 0 (inside the dead zone) to 1.
-func _wobble(lean: float) -> float:
-	return maxf(absf(lean) - DEAD_ZONE, 0.0) / (1.0 - DEAD_ZONE)
-
-
-func _camera_target() -> Vector2:
-	return jumper.position + Vector2(10, 2)
-
-
-func _update_view(total: float, lean: float) -> void:
-	jumper.lean = lean
-	camera.position = _camera_target()
-	meter.lean = lean
-	meter.queue_redraw()
-	message.text = _message(total)
-
-	var kmh := (vel.length() if state == State.FLIGHT else speed) * 3.6
-	var source := "Balance Board" if BoardInput.has_board(PLAYER) \
-			else "Keyboard: Up/Down to balance, Space to push off"
-	stats.text = "Speed %d km/h\nBest %.1f m\n%s" % [roundi(kmh), best, source]
-
-
-func _message(total: float) -> String:
-	match state:
-		State.WAITING:
-			return "Step on the board"
-		State.WEIGHING:
-			return "Hold still... %d kg" % roundi(total)
-		State.COUNTDOWN:
-			return "Crouch and stay centered\n%d" % ceili(COUNTDOWN_S - state_time)
-		State.INRUN:
-			return "Too early!" if pushed_early else "Stay centered, stand up at the lip!"
-		State.FLIGHT:
-			return feedback + "\nHold steady!"
-		State.LANDED:
-			var text := "%.1f m" % distance
-			if fell:
-				text += "  Fell!"
-			elif record:
-				text += "  New record!"
-			if state_time > RETRY_S:
-				text += "\nStep off the board to jump again" if BoardInput.has_board(PLAYER) \
-						else "\nPress Enter to jump again"
-			return text
-	return ""
+func _wobble(l: float) -> float:
+	return maxf(absf(l) - DEAD_ZONE, 0.0) / (1.0 - DEAD_ZONE)

@@ -1,7 +1,8 @@
 extends Node2D
 ## Stick-figure jumper, drawn in metres with the feet at the origin.
 
-enum Pose { CROUCH, STAND, FLY, FALLEN }
+const Jump = preload("res://scripts/jump.gd")
+const Pose = Jump.Pose
 
 const SKI := Color(0.85, 0.1, 0.1)
 const SUIT := Color(0.1, 0.25, 0.7)

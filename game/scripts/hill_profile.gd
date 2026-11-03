@@ -1,6 +1,6 @@
-extends Node2D
+extends RefCounted
 ## Hill profile, in metres. The take-off lip is at (0, 0), +x is downhill
-## and +y is down (Godot's 2D convention).
+## and +y is down (Godot's 2D convention). The 3D view maps it to (x, -y).
 
 const TABLE_M := 7.0           # flat-ish part just before the lip
 const CURVE_M := 30.0          # transition from the steep part to the table
@@ -11,11 +11,6 @@ const EDGE_DROP := 3.0         # the landing slope starts this far below the lip
 const K_POINT := 90            # "par" distance, in metres along the slope
 const STEP := 0.5              # profile sampling, metres
 const LENGTH_X := 260.0
-
-const SNOW := Color(0.96, 0.97, 1.0)
-const TRACK := Color(0.45, 0.55, 0.7)
-const MARK := Color(0.2, 0.4, 0.9)
-const K_MARK := Color(0.9, 0.15, 0.15)
 
 var inrun_length := TABLE_M + CURVE_M + STRAIGHT_M
 var inrun := PackedVector2Array()        # from the start gate to the lip, every STEP
@@ -39,6 +34,16 @@ func inrun_angle(s: float) -> float:
 	return deg_to_rad(_inrun_deg(inrun_length - s))
 
 
+## In-run height at x (x goes from inrun[0].x at the gate to 0 at the lip).
+func inrun_y(x: float) -> float:
+	for i in range(1, inrun.size()):
+		if inrun[i].x >= x:
+			var a := inrun[i - 1]
+			var b := inrun[i]
+			return lerpf(a.y, b.y, clampf((x - a.x) / (b.x - a.x), 0.0, 1.0))
+	return 0.0
+
+
 func landing_y(x: float) -> float:
 	return _sample(_land_y, x)
 
@@ -52,7 +57,8 @@ func landing_distance(x: float) -> float:
 	return _sample(_land_d, x)
 
 
-func _distance_x(d: float) -> float:
+## Inverse of landing_distance: where on the slope a distance lands.
+func distance_x(d: float) -> float:
 	for i in _land_d.size():
 		if _land_d[i] >= d:
 			return i * STEP
@@ -106,21 +112,3 @@ func _sample(values: PackedFloat32Array, x: float) -> float:
 	var f := clampf(x, 0.0, LENGTH_X) / STEP
 	var i := mini(int(f), values.size() - 2)
 	return lerpf(values[i], values[i + 1], f - i)
-
-
-func _draw() -> void:
-	var bottom := _land_y[_land_y.size() - 1] + 60.0
-	var hill := PackedVector2Array(inrun)
-	for i in _land_y.size():
-		hill.append(Vector2(i * STEP, _land_y[i]))
-	hill.append(Vector2(LENGTH_X, bottom))
-	hill.append(Vector2(inrun[0].x, bottom))
-	draw_colored_polygon(hill, SNOW)
-
-	draw_polyline(inrun, TRACK, 0.4)
-	draw_line(Vector2.ZERO, Vector2(0, EDGE_DROP), K_MARK, 0.3)
-	for d in range(20, 150, 10):
-		var x := _distance_x(d)
-		var y := landing_y(x)
-		var tall := 2.5 if d == K_POINT else 1.0
-		draw_line(Vector2(x, y), Vector2(x, y - tall), K_MARK if d == K_POINT else MARK, 0.3)
