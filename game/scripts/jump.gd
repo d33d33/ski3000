@@ -3,6 +3,10 @@ extends Node
 ## in-run, push off (stand up quickly) at the end of the ramp, then hold
 ## steady in the air. Pure game logic in the hill's 2D profile plane; the
 ## 2D and 3D views read pos / angle / pose / lean every frame.
+##
+## The flight is arcade, tuned for fun rather than physics: a good push pops
+## you up off the lip, then you glide high above the slope, and how steady
+## you stay decides how fast you sink back down.
 
 const HillProfile = preload("res://scripts/hill_profile.gd")
 
@@ -25,13 +29,18 @@ const WOBBLE_DRAG := 0.004     # extra drag at full lean
 const STAND_DRAG := 0.004      # extra drag after standing up too early
 const PUSH_WINDOW_M := 10.0    # a push in the last metres before the lip counts
 const PERFECT_M := 4.0         # ...and in the very last ones it is perfect
-const PUSH_SPEED := 2.8        # m/s added perpendicular to the ramp by a perfect push
 const PUSH_RATIO := 1.25       # load / body weight that counts as a push-off
 const PUSH_REARM := 1.1        # load / body weight to drop under before the next push
 
-# Flight
-const AIR_DRAG := 0.004
-const AIR_LIFT := 0.003
+# Flight, measured as height above the slope. A perfect jump flies ~340 m,
+# an average one ~170 m, no push at all ~90 m.
+const POP_SPEED := 14.0        # m/s up off the slope after a perfect push
+const POP_MIN := 0.3           # share of it you get with no push at all
+const POP_GRAVITY := 5.0       # m/s² slowing the pop
+const GLIDE_GRAVITY := 0.6     # m/s² pulling you back down while gliding
+const WOBBLE_SINK := 4.0       # glide sinks this much faster at full lean...
+const LATE_SINK := 1.5         # ...and this much faster after a bad push
+const GLIDE_BOOST := 4.0       # m/s added to the glide by a perfect push
 const DEAD_ZONE := 0.15        # lean this small costs nothing
 const CRASH_LEAN := 0.7        # landing with more lean than this is a fall
 const OUTRUN_BRAKE := 6.0      # m/s² after landing
@@ -52,8 +61,11 @@ var weigh_sum := 0.0
 var weigh_n := 0
 
 var s := 0.0                   # distance travelled down the in-run
-var speed := 0.0
-var vel := Vector2.ZERO
+var speed := 0.0               # along the in-run, then along the slope
+var vel := Vector2.ZERO        # in flight, for the camera
+var fly_x := 0.0               # slope point under the jumper in flight
+var height := 0.0              # above the slope, in flight
+var climb := 0.0               # rate of change of height
 var quality := 0.0             # take-off quality, 0..1
 var feedback := ""
 var pushed := false            # pushed off inside the window
@@ -208,33 +220,41 @@ func _pushed(total: float) -> bool:
 func _take_off(q: float, text: String) -> void:
 	quality = q
 	feedback = text
-	var a := hill.inrun_angle(s)
-	vel = Vector2(cos(a), sin(a)) * speed + Vector2(sin(a), -cos(a)) * PUSH_SPEED * q
-	pos = hill.inrun_point(s)
+	speed += GLIDE_BOOST * q
+	fly_x = 0.0
+	height = HillProfile.EDGE_DROP          # the lip stands this high above the slope
+	climb = POP_SPEED * lerpf(POP_MIN, 1.0, q)
 	pose = Pose.FLY
 	_enter(State.FLIGHT)
+	_flight(0.0)
 
 
 func _flight(delta: float) -> void:
-	var bad := _wobble(lean)
-	var sp := vel.length()
-	var drag := AIR_DRAG * (1.0 + 0.5 * bad)
-	var lift := AIR_LIFT * (0.85 + 0.15 * quality) * (1.0 - 0.4 * bad)
-	vel += (Vector2(0, G) - drag * sp * vel + lift * sp * Vector2(vel.y, -vel.x)) * delta
-	pos += vel * delta
+	var gravity := POP_GRAVITY
+	if climb <= 0.0:
+		gravity = GLIDE_GRAVITY * (1.0 + WOBBLE_SINK * _wobble(lean)) \
+				* (1.0 + LATE_SINK * (1.0 - quality))
+	climb -= gravity * delta
+	height += climb * delta
+	var a := hill.landing_angle(fly_x)
+	fly_x += speed * cos(a) * delta
+
+	var along := Vector2(cos(a), sin(a))
+	var normal := Vector2(sin(a), -cos(a))
+	pos = Vector2(fly_x, hill.landing_y(fly_x)) + normal * maxf(height, 0.0)
+	vel = along * speed + normal * climb
 	angle = vel.angle() - 0.2
-	if pos.y >= hill.landing_y(pos.x):
+	if height <= 0.0:
 		_land()
 
 
 func _land() -> void:
-	pos.y = hill.landing_y(pos.x)
-	distance = hill.landing_distance(pos.x)
+	pos = Vector2(fly_x, hill.landing_y(fly_x))
+	distance = hill.landing_distance(fly_x)
 	fell = absf(lean) > CRASH_LEAN
 	record = not fell and distance > best
 	if record:
 		best = distance
-	speed = vel.length()
 	print("%s %.1f m%s" % [feedback, distance, " (fell)" if fell else ""])
 	pose = Pose.FALLEN if fell else Pose.STAND
 	_enter(State.LANDED)

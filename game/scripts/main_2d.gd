@@ -21,7 +21,7 @@ func _ready() -> void:
 	jumper = Jumper2D.new()
 	add_child(jumper)
 	camera = Camera2D.new()
-	camera.zoom = Vector2(16, 16)
+	camera.zoom = Vector2(9, 9)
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 6.0
 	add_child(camera)

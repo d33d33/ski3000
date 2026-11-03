@@ -8,9 +8,14 @@ const STRAIGHT_M := 60.0       # steep top part of the in-run
 const TABLE_DEG := 11.0
 const INRUN_DEG := 35.0
 const EDGE_DROP := 3.0         # the landing slope starts this far below the lip
-const K_POINT := 90            # "par" distance, in metres along the slope
+const KNOLL_X := 60.0          # the slope steepens from flat to SLOPE_DEG over this
+const SLOPE_DEG := 36.0
+const SLOPE_END_X := 300.0     # then flattens out until OUTRUN_X
+const OUTRUN_X := 380.0
+const K_POINT := 240           # a great jump, in metres along the slope
+const HILL_SIZE := 340         # a perfect one
 const STEP := 0.5              # profile sampling, metres
-const LENGTH_X := 260.0
+const LENGTH_X := 480.0
 
 var inrun_length := TABLE_M + CURVE_M + STRAIGHT_M
 var inrun := PackedVector2Array()        # from the start gate to the lip, every STEP
@@ -74,13 +79,13 @@ func _inrun_deg(from_lip: float) -> float:
 
 
 func _landing_deg(x: float) -> float:
-	if x < 35.0:
-		return 36.0 * x / 35.0          # knoll
-	if x < 100.0:
-		return 36.0                     # landing zone
-	if x < 160.0:
-		return 36.0 * (1.0 - (x - 100.0) / 60.0)
-	return 0.0                          # outrun
+	if x < KNOLL_X:
+		return SLOPE_DEG * x / KNOLL_X
+	if x < SLOPE_END_X:
+		return SLOPE_DEG
+	if x < OUTRUN_X:
+		return SLOPE_DEG * (1.0 - (x - SLOPE_END_X) / (OUTRUN_X - SLOPE_END_X))
+	return 0.0
 
 
 func _build_inrun() -> void:

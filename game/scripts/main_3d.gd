@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 func _camera_offset() -> Vector3:
 	match jump.state:
 		Jump.State.FLIGHT:
-			return Vector3(-9, 3.5, 6)
+			return Vector3(-9, 1.5, 7.5)   # level with the jumper, so the drop shows
 		Jump.State.LANDED:
 			return Vector3(-4, 3, 12)
 	# Behind and above, in the frame of the slope
@@ -74,7 +74,7 @@ func _camera_offset() -> Vector3:
 func _look_offset() -> Vector3:
 	match jump.state:
 		Jump.State.FLIGHT:
-			return Hill3D.to_3d(jump.vel * 0.4) + Vector3(0, 0.8, 0)
+			return Hill3D.to_3d(jump.vel * 0.12) + Vector3(0, 0.8, 0)
 		Jump.State.LANDED:
 			return Vector3(0, 0.8, 0)
 	var a := jump.angle
@@ -109,7 +109,7 @@ func _add_world() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.78, 0.86, 0.95)
-	env.fog_density = 0.0015
+	env.fog_density = 0.0008
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)

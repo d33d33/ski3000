@@ -24,7 +24,7 @@ func _draw() -> void:
 
 	draw_polyline(profile.inrun, TRACK, 0.4)
 	draw_line(Vector2.ZERO, Vector2(0, HillProfile.EDGE_DROP), K_MARK, 0.3)
-	for d in range(20, 150, 10):
+	for d in range(20, HillProfile.HILL_SIZE + 50, 10):
 		var x := profile.distance_x(d)
 		var y := profile.landing_y(x)
 		var k := d == HillProfile.K_POINT

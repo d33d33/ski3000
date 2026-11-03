@@ -72,7 +72,7 @@ func _build_banners() -> void:
 			var center := (a + b) * 0.5 + Vector3(0, 0.55, 0)
 			xforms.append(Transform3D(tilt.scaled_local(Vector3(a.distance_to(b) - 0.15, 1, 1)), center))
 			colors.append(BANNER_COLORS[(i + (0 if side < 0.0 else 2)) % BANNER_COLORS.size()])
-			if i % 4 == 1:
+			if i % 8 == 1:
 				# Text on the side facing the hill
 				var label := _label(BANNER_TEXT, 56)
 				label.basis = tilt if side < 0.0 else tilt * Basis(Vector3.UP, PI)
@@ -127,7 +127,7 @@ func _build_finish() -> void:
 			p = Vector3(rng.randf_range(fence_x + 1.5, fence_x + 12.0), 0, rng.randf_range(-hw, hw))
 		else:
 			var side := 1.0 if rng.randf() < 0.5 else -1.0
-			p.x = rng.randf_range(170.0, fence_x)
+			p.x = rng.randf_range(HillProfile.OUTRUN_X - 10.0, fence_x)
 			p.z = side * (hill.half_width(p.x) + rng.randf_range(1.5, 8.0))
 		p.y = hill.height(p.x, p.z)
 		bodies.append(Transform3D(Basis(), p + Vector3(0, 0.8, 0)))

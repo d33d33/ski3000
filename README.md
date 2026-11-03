@@ -125,11 +125,15 @@ nobody on the board.
    marker inside the green band on the right) all the way down the in-run.
    Leaning forward or back slows you down.
 3. **Stand up quickly at the end of the ramp.** Standing up pushes the load
-   on the board well above your body weight, and that spike is the jump. Push
-   in the last 4 m for a perfect take-off; too early or too late and you
-   barely fly.
-4. **Hold steady in the air.** Leaning costs distance, and landing with a
-   big lean is a fall.
+   on the board well above your body weight, and that spike is the jump. A
+   push in the last 4 m is a perfect take-off and pops you high off the lip;
+   too early or too late and you still fly, just not as far.
+4. **Hold steady in the air.** You glide high above the slope, and the
+   steadier you stay the slower you sink. Landing with a big lean is a fall.
+
+The flight is arcade, tuned for kids rather than for physics: an average
+jump goes about 170 m, a perfect one past the gold line at 340 m. The red
+line at 240 m is the K-point.
 5. **Step off the board** to jump again.
 
 Without a board, player 1 uses the keyboard: Up/Down to balance (the lean
@@ -194,7 +198,11 @@ stops the bridge when the game exits.
 The gameplay constants are at the top of
 [game/scripts/jump.gd](game/scripts/jump.gd): push-off sensitivity
 (`PUSH_RATIO`), the take-off window, how much lean is tolerated
-(`DEAD_ZONE`), and the flight physics. Board-specific settings are in
+(`DEAD_ZONE`), and the flight: `POP_SPEED` for how high a good push sends
+you, `GLIDE_GRAVITY` for how long you glide, `WOBBLE_SINK` for how much
+balance matters. The hill's size and the K-point / gold line are in
+[game/scripts/hill_profile.gd](game/scripts/hill_profile.gd).
+Board-specific settings are in
 [game/scripts/board_input.gd](game/scripts/board_input.gd):
 
 - `LEAN_RANGE_CM`: how far you have to shift your weight for a full lean.

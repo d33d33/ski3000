@@ -11,7 +11,7 @@ const SIDE_RISE := 0.35        # how steeply the valley rises beside the hill
 const ROW_M := 2.0             # terrain resolution along the hill
 # Terrain columns beyond the edge of the hill, in metres
 const EXTRA := [4.0, 10.0, 20.0, 35.0, 60.0, 100.0, 160.0]
-const TREES := 500
+const TREES := 900
 
 const SNOW := Color(0.88, 0.91, 0.96)
 const RAMP := Color(0.5, 0.53, 0.58)
@@ -19,6 +19,7 @@ const TRACK := Color(0.25, 0.35, 0.55)
 const RAIL := Color(0.35, 0.12, 0.1)
 const MARK := Color(0.2, 0.4, 0.9)
 const K_MARK := Color(0.9, 0.15, 0.15)
+const HS_MARK := Color(1.0, 0.75, 0.05)   # gold: the perfect-jump line
 const TREE := Color(0.08, 0.22, 0.13)
 const MOUNTAIN := Color(0.75, 0.8, 0.9)
 
@@ -54,7 +55,7 @@ func _ground_y(x: float) -> float:
 func half_width(x: float) -> float:
 	if x < 0.0:
 		return lerpf(INRUN_HALF + 1.0, 10.0, smoothstep(-20.0, 0.0, x))
-	return lerpf(10.0, 30.0, clampf(x / 160.0, 0.0, 1.0))
+	return lerpf(10.0, 40.0, clampf(x / HillProfile.OUTRUN_X, 0.0, 1.0))
 
 
 func _columns(x: float) -> PackedFloat32Array:
@@ -138,22 +139,27 @@ func _build_inrun() -> void:
 	add_child(multimesh(BoxMesh.new(), rails, RAIL))
 
 
+## A line across the slope every 10 m, numbered every 20 m. The K-point is
+## red and the hill size (a perfect jump) gold.
 func _build_markers() -> void:
-	for d in range(20, 150, 10):
+	var lines: Array[Transform3D] = []
+	var colors := PackedColorArray()
+	for d in range(20, HillProfile.HILL_SIZE + 50, 10):
 		var x := profile.distance_x(d)
 		var y := -profile.landing_y(x)
 		var hw := half_width(x)
-		var k := d == HillProfile.K_POINT
-		var color := K_MARK if k else MARK
-
-		var box := BoxMesh.new()
-		box.size = Vector3(0.6 if k else 0.3, 0.05, hw * 2.0)
-		var line := MeshInstance3D.new()
-		line.mesh = box
-		line.material_override = material(color)
-		line.position = Vector3(x, y + 0.02, 0)
-		line.rotation.z = -profile.landing_angle(x)
-		add_child(line)
+		var special := d == HillProfile.K_POINT or d == HillProfile.HILL_SIZE
+		var color := MARK
+		if d == HillProfile.K_POINT:
+			color = K_MARK
+		elif d == HillProfile.HILL_SIZE:
+			color = HS_MARK
+		var tilt := Basis(Vector3.BACK, -profile.landing_angle(x))
+		lines.append(Transform3D(tilt.scaled_local(Vector3(0.8 if special else 0.3, 0.05, hw * 2.0)),
+				Vector3(x, y + 0.02, 0)))
+		colors.append(color)
+		if d % 20 != 0 and not special:
+			continue
 
 		for side in [-1.0, 1.0]:
 			var label := Label3D.new()
@@ -166,6 +172,8 @@ func _build_markers() -> void:
 			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			label.position = Vector3(x, y + 1.5, side * (hw + 1.5))
 			add_child(label)
+
+	add_child(multimesh(BoxMesh.new(), lines, Color.WHITE, colors))
 
 
 func _build_trees() -> void:
@@ -192,15 +200,18 @@ func _build_trees() -> void:
 
 func _build_mountains() -> void:
 	var base := -profile.landing_y(HillProfile.LENGTH_X) - 30.0
+	var end := HillProfile.LENGTH_X
 	var xforms: Array[Transform3D] = []
-	for m in [Vector4(700, -450, 1.0, 1.2), Vector4(900, 150, 1.4, 1.0), Vector4(600, 550, 1.1, 0.9),
-			Vector4(-350, -500, 1.2, 1.1), Vector4(-300, 450, 1.0, 1.3), Vector4(1100, -50, 1.6, 1.4)]:
+	# x, z, width scale, height scale
+	for m in [Vector4(end + 500, -700, 1.0, 1.2), Vector4(end + 800, 250, 1.4, 1.0),
+			Vector4(end + 400, 800, 1.1, 0.9), Vector4(-500, -800, 1.2, 1.1),
+			Vector4(-450, 750, 1.0, 1.3), Vector4(end + 1100, -100, 1.6, 1.4)]:
 		xforms.append(Transform3D(Basis.from_scale(Vector3(m.z, m.w, m.z)),
-				Vector3(m.x, base + 100.0 * m.w, m.y)))
+				Vector3(m.x, base + 200.0 * m.w, m.y)))
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
-	cone.bottom_radius = 220.0
-	cone.height = 200.0
+	cone.bottom_radius = 380.0
+	cone.height = 400.0
 	cone.radial_segments = 7
 	cone.rings = 1
 	add_child(multimesh(cone, xforms, MOUNTAIN))
