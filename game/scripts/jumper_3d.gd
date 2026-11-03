@@ -1,31 +1,48 @@
 extends Node3D
-## Low-poly jumper built from capsules: feet at the origin, facing +x, y up.
+## Chunky, big-headed kid jumper: a round head with a helmet, rainbow goggles
+## pushed up on it, big shiny eyes and freckles; a short body in a puffy
+## jacket in the player's color, mittens, boots and orange skis.
+## Feet at the origin, facing +x, y up.
 
 const Jump = preload("res://scripts/jump.gd")
 const Pose = Jump.Pose
 
-const SUIT := Color(0.1, 0.25, 0.7)
-const HELMET := Color(0.95, 0.8, 0.1)
-const SKI := Color(0.85, 0.1, 0.1)
+const SKIN := Color(0.98, 0.83, 0.7)
+const HAIR := Color(0.95, 0.45, 0.15)
+const FRECKLE := Color(0.88, 0.42, 0.2)
+const EYE := Color(0.04, 0.04, 0.06)
+const TEAL := Color(0.15, 0.55, 0.62)        # ear guards, goggle strap and frame
+const MITTEN := Color(0.33, 0.55, 0.62)
+const PANTS := Color(0.3, 0.72, 0.55)
+const BOOT := Color(0.96, 0.97, 1.0)
+const SKI := Color(1.0, 0.42, 0.1)
+const LENS := [Color(1.0, 0.35, 0.6), Color(1.0, 0.65, 0.25), Color(1.0, 0.95, 0.35), Color(1.0, 0.4, 0.65)]
+
+const BODY_SCALE := 0.72       # a short body under a big head
+const HEAD_R := 0.3            # the head is designed at this size...
+const HEAD_SCALE := 1.25       # ...and drawn this much bigger
 const LEAN_TILT := 0.35        # radians of body tilt at full lean
-const FOOT_Z := 0.12           # half the distance between the feet
-const SHOULDER_Z := 0.2
-const HAND_Z := 0.3
+const FOOT_Z := 0.14           # half the distance between the feet
+const SHOULDER_Z := 0.22
+const HAND_Z := 0.32
+const CHEER_HAND_Z := 0.42
 const V_ANGLE := 0.25          # how far each ski opens in the V, radians
-const CHEER_HAND_Z := 0.4
+
+const _SEAT := Vector2(-0.4, 0.8)
 ## Where the hips rest on the start bar, from the feet: level and plumb, not
 ## along the slope. The start bar is built here.
-const SEAT_HIP := Vector2(-0.4, 0.8)
+const SEAT_HIP := _SEAT * BODY_SCALE
 
-# Side view of the joints (x forward, y up): knee, hip, shoulder, hand.
-# The sitting poses are upright in the world rather than along the skis.
+# Side view of the joints (x forward, y up), before BODY_SCALE: knee, hip,
+# shoulder, hand. The sitting poses are upright in the world rather than
+# along the skis.
 const POSES := {
 	Pose.CROUCH: [Vector2(0.4, 0.45), Vector2(-0.1, 0.7), Vector2(0.5, 0.95), Vector2(-0.2, 0.55)],
 	Pose.STAND: [Vector2(0.1, 0.5), Vector2(0.0, 0.95), Vector2(0.1, 1.5), Vector2(0.15, 0.85)],
 	Pose.FLY: [Vector2(0.25, 0.2), Vector2(0.5, 0.35), Vector2(1.15, 0.6), Vector2(0.55, 0.3)],
 	Pose.FALLEN: [Vector2(-0.5, 0.1), Vector2(-1.0, 0.15), Vector2(-1.6, 0.2), Vector2(-1.2, 0.45)],
-	Pose.SIT: [Vector2(0.2, 0.5), SEAT_HIP, Vector2(-0.3, 1.35), Vector2(0.05, 0.75)],
-	Pose.CHEER: [Vector2(0.2, 0.5), SEAT_HIP, Vector2(-0.3, 1.35), Vector2(-0.2, 2.0)],
+	Pose.SIT: [Vector2(0.2, 0.5), _SEAT, Vector2(-0.3, 1.35), Vector2(0.05, 0.75)],
+	Pose.CHEER: [Vector2(0.2, 0.5), _SEAT, Vector2(-0.3, 1.35), Vector2(-0.2, 2.0)],
 }
 
 var pose := Pose.CROUCH:
@@ -44,27 +61,29 @@ var slope := 0.0
 
 var _time := 0.0               # drives the fidgeting and cheering
 
-var _skis: Array[MeshInstance3D] = []
+var _skis: Array[Node3D] = []
+var _boots: Array[MeshInstance3D] = []
 var _shins: Array[MeshInstance3D] = []
 var _thighs: Array[MeshInstance3D] = []
 var _arms: Array[MeshInstance3D] = []
+var _mittens: Array[MeshInstance3D] = []
 var _torso: MeshInstance3D
-var _head: MeshInstance3D
+var _stripe: MeshInstance3D
+var _head: Node3D
 
 
-func _init(suit := SUIT) -> void:
-	var ski_box := BoxMesh.new()
-	ski_box.size = Vector3(2.4, 0.04, 0.1)
+func _init(suit := Color(0.2, 0.55, 0.9)) -> void:
+	var helmet := Color.from_hsv(fmod(suit.h + 0.18, 1.0), 0.6, 0.8)
 	for i in 2:
-		_skis.append(_part(ski_box, SKI))
-		_shins.append(_part(_limb(0.09), suit))
-		_thighs.append(_part(_limb(0.11), suit))
-		_arms.append(_part(_limb(0.07), suit))
-	_torso = _part(_limb(0.16), suit)
-	var ball := SphereMesh.new()
-	ball.radius = 0.14
-	ball.height = 0.28
-	_head = _part(ball, HELMET)
+		_skis.append(_build_ski())
+		_boots.append(_part(_box(Vector3(0.34, 0.18, 0.17)), BOOT))
+		_shins.append(_part(_limb(0.1), PANTS))
+		_thighs.append(_part(_limb(0.115), PANTS))
+		_arms.append(_part(_limb(0.09), suit))
+		_mittens.append(_part(_ball(0.085), MITTEN))
+	_torso = _part(_limb(0.2), suit)
+	_stripe = _part(_limb(0.215), suit.lightened(0.55))
+	_head = _build_head(helmet)
 	_apply()
 
 
@@ -75,17 +94,17 @@ func _process(delta: float) -> void:
 
 
 func _apply() -> void:
-	if _torso == null:
+	if _head == null:
 		return
 	var seated := pose == Pose.SIT or pose == Pose.CHEER
 	var tilt := 0.0 if pose == Pose.FALLEN else lean * LEAN_TILT
 	if seated:
 		tilt = -slope
 	var joints: Array = POSES[pose]
-	var knee: Vector2 = joints[0]
-	var hip: Vector2 = joints[1]
-	var shoulder: Vector2 = joints[2]
-	var hand: Vector2 = joints[3]
+	var knee: Vector2 = joints[0] * BODY_SCALE
+	var hip: Vector2 = joints[1] * BODY_SCALE
+	var shoulder: Vector2 = joints[2] * BODY_SCALE
+	var hand: Vector2 = joints[3] * BODY_SCALE
 	if pose == Pose.SIT:
 		shoulder.x += sin(_time * 1.7) * 0.04         # idle sway
 	elif pose == Pose.CHEER:
@@ -107,14 +126,98 @@ func _apply() -> void:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var z := side * FOOT_Z
-		# Skis pivot at the feet; in the V their tips open outwards.
+		# Skis pivot at the feet, with the boots on them; in the V their tips
+		# open outwards.
 		var ski := Basis(Vector3.UP, -side * yaw) * Basis(Vector3.BACK, pitch)
-		_skis[i].transform = Transform3D(ski, Vector3(0, 0.02, z) + ski * Vector3(0.2, 0, 0))
-		_place(_shins[i], Vector3(0, 0.05, z), _at(knee, z))
+		_skis[i].transform = Transform3D(ski, Vector3(0, 0.02, z))
+		_boots[i].transform = Transform3D(ski, Vector3(0, 0.02, z) + ski * Vector3(0.03, 0.11, 0))
+		_place(_shins[i], Vector3(0, 0.16, z), _at(knee, z))
 		_place(_thighs[i], _at(knee, z), _at(hip, z * 0.8))
 		_place(_arms[i], _at(shoulder, side * SHOULDER_Z), _at(hand, side * hand_z))
+		_mittens[i].position = _at(hand, side * hand_z)
 	_place(_torso, _at(hip, 0.0), _at(shoulder, 0.0))
-	_head.position = _at(shoulder + (shoulder - hip).normalized() * 0.25, 0.0)
+	_place(_stripe, _at(hip.lerp(shoulder, 0.55), 0.0), _at(hip.lerp(shoulder, 0.8), 0.0))
+
+	# The head sits on the shoulders and turns half as much as the body, so
+	# the face keeps looking ahead even lying flat in the air.
+	var up := (shoulder - hip).normalized()
+	_head.position = _at(shoulder + up * HEAD_R * HEAD_SCALE * 0.85, 0.0)
+	_head.rotation = Vector3(0, 0, -0.5 * atan2(up.x, up.y))
+
+
+## Round head, facing +x: skin, helmet tipped back, ear guards, goggles with
+## a rainbow lens on the helmet, eyes with a shine, nose, freckles, a tuft of
+## hair under the helmet.
+func _build_head(helmet_color: Color) -> Node3D:
+	var head := Node3D.new()
+	head.scale = Vector3.ONE * HEAD_SCALE
+	add_child(head)
+	_part(_ball(HEAD_R), SKIN, head).scale = Vector3(1, 0.92, 1)
+
+	var cap := SphereMesh.new()
+	cap.radius = HEAD_R + 0.025
+	cap.height = HEAD_R + 0.025          # equal to the radius: a hemisphere
+	cap.is_hemisphere = true
+	var helmet := _part(cap, helmet_color, head)
+	helmet.position.y = 0.02
+	helmet.rotation.z = 0.35                  # front rim up, clear of the eyes
+	for side in [-1.0, 1.0]:
+		var guard := _part(_ball(0.11), TEAL, head)
+		guard.position = Vector3(-0.02, -0.02, side * HEAD_R)
+		guard.scale = Vector3(1, 1, 0.45)
+
+	var strap := TorusMesh.new()
+	strap.inner_radius = HEAD_R + 0.015
+	strap.outer_radius = HEAD_R + 0.05
+	strap.rings = 24
+	strap.ring_segments = 6
+	_part(strap, TEAL, head).transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0, 0.02, 0))
+	var frame := _part(_box(Vector3(0.05, 0.15, 0.44)), TEAL, head)
+	frame.transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0.275, 0.21, 0))
+	var lens := _part(_box(Vector3(0.05, 0.12, 0.4)), Color.WHITE, head)
+	lens.transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0.29, 0.22, 0))
+	lens.material_override = _rainbow()
+
+	for side in [-1.0, 1.0]:
+		var eye := _part(_ball(0.075), EYE, head)
+		eye.position = Vector3(0.26, -0.02, side * 0.12)
+		eye.scale = Vector3(0.55, 1.1, 1.0)
+		eye.material_override.roughness = 0.1
+		var shine := _part(_ball(0.022), Color.WHITE, head)
+		shine.position = Vector3(0.296, 0.02, side * 0.1)
+		shine.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for f in [Vector2(-0.1, 0.13), Vector2(-0.125, 0.165), Vector2(-0.09, 0.19)]:
+			var x := sqrt(maxf(HEAD_R * HEAD_R - pow(f.x / 0.92, 2) - f.y * f.y, 0.0))
+			_part(_ball(0.016), FRECKLE, head).position = Vector3(x, f.x, side * f.y)
+	_part(_ball(0.04), SKIN, head).position = Vector3(0.3, -0.08, 0)
+	var tuft := _part(_ball(0.09), HAIR, head)
+	tuft.position = Vector3(0.21, 0.13, 0.05)
+	tuft.scale = Vector3(0.6, 0.5, 1.2)
+	return head
+
+
+## Orange ski with a turned-up tip; its pivot is under the boot.
+func _build_ski() -> Node3D:
+	var ski := Node3D.new()
+	add_child(ski)
+	_part(_box(Vector3(2.0, 0.04, 0.11)), SKI, ski).position.x = 0.15
+	var tip := _part(_box(Vector3(0.25, 0.04, 0.11)), SKI, ski)
+	tip.position = Vector3(1.25, 0.05, 0)
+	tip.rotation.z = 0.45
+	return ski
+
+
+func _rainbow() -> StandardMaterial3D:
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray(LENS)
+	gradient.offsets = PackedFloat32Array([0.0, 0.35, 0.65, 1.0])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_to = Vector2(0, 1)          # top to bottom
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = texture
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # shiny, always bright
+	return m
 
 
 func _at(p: Vector2, z: float) -> Vector3:
@@ -133,16 +236,31 @@ func _limb(radius: float) -> CapsuleMesh:
 	var capsule := CapsuleMesh.new()
 	capsule.radius = radius
 	capsule.height = 1.0
-	capsule.radial_segments = 8
-	capsule.rings = 2
+	capsule.radial_segments = 10
+	capsule.rings = 3
 	return capsule
 
 
-func _part(mesh: Mesh, color: Color) -> MeshInstance3D:
+func _ball(radius: float) -> SphereMesh:
+	var ball := SphereMesh.new()
+	ball.radius = radius
+	ball.height = radius * 2.0
+	ball.radial_segments = 16
+	ball.rings = 8
+	return ball
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var box := BoxMesh.new()
+	box.size = size
+	return box
+
+
+func _part(mesh: Mesh, color: Color, parent: Node3D = null) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.material_override = material
-	add_child(part)
+	(parent if parent else self).add_child(part)
 	return part
