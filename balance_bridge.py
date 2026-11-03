@@ -8,6 +8,10 @@ Each board update becomes one JSON datagram:
 total is in kg, x / y are the center of mass in cm from the middle of the
 board (0 with nobody on it). Boards are picked up as they connect, and each
 one gets the lowest free player number.
+
+Linux only reports a board when its reading changes, so an empty, still
+board can go quiet for seconds. Every board's last reading is therefore
+re-sent at least every HEARTBEAT_S, so the game knows it is still there.
 """
 import argparse
 import json
@@ -19,7 +23,8 @@ from evdev import InputDevice, list_devices, ecodes
 
 from balance import CODES, center_of_mass, tare
 
-RESCAN_S = 2.0  # how often to look for newly connected boards
+RESCAN_S = 2.0      # how often to look for newly connected boards
+HEARTBEAT_S = 0.1   # longest time between two datagrams for a connected board
 
 
 class Board:
@@ -28,6 +33,7 @@ class Board:
         self.player = player
         self.offset = tare(dev)
         self.c = dict.fromkeys(self.offset, 0.0)
+        self.sent = 0.0     # time.monotonic() of the last datagram
 
 
 def event_number(path):
@@ -63,6 +69,7 @@ def send(sock, target, board):
         "y": round(xy[1], 2),
     }
     sock.sendto(json.dumps(msg).encode(), target)
+    board.sent = time.monotonic()
 
 
 def main():
@@ -85,7 +92,7 @@ def main():
             scan(boards, args.players)
             next_scan = time.monotonic() + RESCAN_S
 
-        ready, _, _ = select.select([b.dev for b in boards.values()], [], [], 0.2)
+        ready, _, _ = select.select([b.dev for b in boards.values()], [], [], HEARTBEAT_S)
         for dev in ready:
             board = boards[dev.fd]
             try:
@@ -101,6 +108,11 @@ def main():
                     board.c[name] = e.value / 100 - board.offset[name]
                 elif e.type == ecodes.EV_SYN:
                     send(sock, target, board)
+
+        now = time.monotonic()
+        for board in boards.values():
+            if now - board.sent >= HEARTBEAT_S:
+                send(sock, target, board)
 
 
 if __name__ == "__main__":
