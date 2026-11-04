@@ -163,9 +163,11 @@ player 2 in red, player 3 in green and player 4 in yellow. Seen from behind,
 players 1 and 3 are on the left of the ramp and 2 and 4 on the right, like
 their panels and balance gauges on screen (1 and 2 at the top and on the
 outside, 3 and 4 at the bottom and on the inside). Everyone who is playing
-steps on, and the countdown starts once they are all weighed. The camera
-follows whoever is flying furthest, and the longest jump without a fall
-wins; equal jumps share the win.
+steps on, and the countdown starts once they are all weighed. In the air
+the camera keeps everyone still flying in the frame, pulling back when they
+spread out; once the last jumper has landed it follows the winner down to
+the finish. The longest jump without a fall wins; equal jumps share the
+win.
 
 A player without a board can join on the keyboard by pressing one of their
 keys (the lean drifts on its own, so keep correcting it):
@@ -198,7 +200,7 @@ so the physics never needs the third dimension). Two views draw it:
 
 | File | What it is |
 | --- | --- |
-| [race.gd](game/scripts/race.gd) | The race: one jump per player, starting their countdowns together, the leader the camera follows, results. |
+| [race.gd](game/scripts/race.gd) | The race: one jump per player, starting their countdowns together, who the camera follows, results. |
 | [jump.gd](game/scripts/jump.gd) | One player's game: states, push-off detection, in-run and flight physics. No drawing. |
 | [hill_profile.gd](game/scripts/hill_profile.gd) | The hill's shape: in-run, take-off table, landing slope, distances. |
 | [main_3d.gd](game/scripts/main_3d.gd) | The 3D view (default): chase camera, sky, sun. Uses [hill_3d.gd](game/scripts/hill_3d.gd) and [jumper_3d.gd](game/scripts/jumper_3d.gd). |

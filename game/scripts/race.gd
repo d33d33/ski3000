@@ -65,26 +65,23 @@ func racers() -> Array:
 	return jumps.filter(func(j): return j.is_racing())
 
 
-## The jumper the camera follows: anyone still flying comes first, then the
-## in-run, then the slide down, each time whoever is furthest down the hill;
-## once everyone has stopped, the winner.
-func leader() -> Jump:
-	var best: Jump = null
-	for jump: Jump in racers():
-		if _camera_rank(jump) > 0 and (best == null or _camera_rank(jump) > _camera_rank(best) \
-				or (_camera_rank(jump) == _camera_rank(best) and jump.pos.x > best.pos.x)):
-			best = jump
-	if best == null and phase == Phase.RESULTS:
-		best = winner()
-	return best if best else jumps[0]
+## Who the camera frames: everyone still on the in-run or in the air, so
+## nobody loses sight of their jumper; once the last one has landed, the
+## winner, all the way down to the finish and on the results.
+func camera_group() -> Array:
+	var everyone := racers()
+	if everyone.is_empty():
+		return [jumps[0]]            # on the start bar everyone sits together
+	var airborne := everyone.filter(func(j): return j.state < Jump.State.LANDED)
+	return airborne if not airborne.is_empty() else [winner()]
 
 
-func _camera_rank(jump: Jump) -> int:
-	if jump.state == Jump.State.FLIGHT:
-		return 3
-	if jump.state == Jump.State.LANDED:
-		return 0 if jump.is_finished() else 1
-	return 2
+## The middle of a group of jumpers, in the profile plane.
+static func middle(group: Array) -> Vector2:
+	var sum := Vector2.ZERO
+	for jump: Jump in group:
+		sum += jump.pos
+	return sum / group.size()
 
 
 ## Longest jump without a fall (or the longest fall, if everyone fell).

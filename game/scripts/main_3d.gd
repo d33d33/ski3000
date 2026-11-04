@@ -2,7 +2,9 @@ extends Node3D
 ## 3D view of the race, with a camera that moves like the Wii Fit one:
 ## facing the jumpers on the start bar, a quarter turn round them once
 ## everyone is ready, then a cut to behind them for the in-run, and in the
-## air swinging to the side of whoever is flying furthest.
+## air swinging to the side, pulled back far enough to keep every jumper
+## still flying in the frame. Once the last one lands it follows the winner
+## down to the finish.
 
 const Race = preload("res://scripts/race.gd")
 const Jump = preload("res://scripts/jump.gd")
@@ -13,7 +15,11 @@ const Hud = preload("res://scripts/hud.gd")
 
 const SHADOWS := true          # turn off if the Pi struggles
 const CAMERA_SMOOTH := 2.5     # higher = camera reaches its new spot faster
-const FOCUS_SMOOTH := 4.0      # how fast the camera moves over to a new leader
+const FOCUS_SMOOTH := 2.0      # how fast the camera moves over when the group changes
+const FRAME_FILL := 0.75       # the group stays inside this share of the screen, from the middle
+const ZOOM_OUT := 5.0          # pulls back quickly so nobody leaves the frame
+const ZOOM_IN := 1.2           # and comes back in gently when the group shrinks
+const MAX_ZOOM := 6.0          # the furthest it pulls back, times the usual distance
 const ORBIT_S := 1.2           # time for the quarter turn round the jumpers
 const FRONT_M := 7.0           # how far down the ramp the front view stands
 const ORBIT_LIFT := 1.0        # the camera rises this much over the quarter turn
@@ -27,15 +33,17 @@ var jumpers: Array[Jumper3D] = []
 var camera: Camera3D
 var hud: Hud
 
-# The camera follows one jumper (the leader), between the lanes. Its offset
-# from them and where it looks are smoothed so it swings between shots
-# instead of cutting, and a change of leader slides over too.
-var focus: Jump
+# The camera follows a group of jumpers (Race.camera_group), centred between
+# them and between the lanes. Its offset from them and where it looks are
+# smoothed so it swings between shots instead of cutting, and when the group
+# changes (someone lands, then the winner) the centre slides over too.
+var group: Array = []
 var focus_blend := Vector3.ZERO
 var cam_offset := Vector3.ZERO
 var look_offset := Vector3.ZERO
 var orbit := 0.0               # 0 facing the jumpers, 1 a quarter turn round: then cut
 var lift := 0.0                # extra height keeping the camera above the snow
+var zoom := 1.0                # how many times further back than usual
 
 
 func _ready() -> void:
@@ -73,10 +81,11 @@ func _process(delta: float) -> void:
 		jumper.lean = jump.lean
 		jumper.slope = jump.angle
 
-	var leader := race.leader()
-	if leader != focus:
-		focus_blend += _focus_point() - Hill3D.to_3d(leader.pos)
-		focus = leader
+	var new_group := race.camera_group()
+	if new_group != group:
+		var before := _focus_point()
+		group = new_group
+		focus_blend = before - _group_point()
 	focus_blend = focus_blend.lerp(Vector3.ZERO, 1.0 - exp(-FOCUS_SMOOTH * delta))
 
 	# Once everyone is ready, start circling. After the quarter turn the
@@ -93,22 +102,74 @@ func _process(delta: float) -> void:
 		k = 1.0                    # the orbit is smooth already, and the cut is a cut
 	cam_offset = cam_offset.lerp(_camera_offset(), k)
 	look_offset = look_offset.lerp(_look_offset(), k)
+	var wanted := _zoom()
+	zoom = lerpf(zoom, wanted, 1.0 - exp(-(ZOOM_OUT if wanted > zoom else ZOOM_IN) * delta))
 	_place_camera(delta)
 	hud.refresh(race)
 
 
-## Where the camera is centred: the leader's feet, between the lanes.
+## Where the camera is centred: between the group's feet and the lanes.
 func _focus_point() -> Vector3:
-	return Hill3D.to_3d(focus.pos) + focus_blend
+	return _group_point() + focus_blend
+
+
+func _group_point() -> Vector3:
+	return Hill3D.to_3d(Race.middle(group))
+
+
+## What the group is doing: flying if anyone is, else what they all do
+## (they start together, and nobody who has landed stays in the group
+## while others are still going).
+func _shot() -> Jump.State:
+	for jump: Jump in group:
+		if jump.state == Jump.State.FLIGHT:
+			return Jump.State.FLIGHT
+	return group[0].state
+
+
+## How much further back than usual the camera should stand so every
+## jumper in the group fits in the frame: the smallest zoom that does, found
+## by trying where each of them would land on screen.
+func _zoom() -> float:
+	if _at_start() or group.size() < 2 or _fits(1.0):
+		return 1.0
+	if not _fits(MAX_ZOOM):
+		return MAX_ZOOM
+	var low := 1.0
+	var high := MAX_ZOOM
+	for i in 10:
+		var mid := (low + high) * 0.5
+		if _fits(mid):
+			high = mid
+		else:
+			low = mid
+	return high
+
+
+## Whether the whole group shows with the camera pulled back `z` times.
+func _fits(z: float) -> bool:
+	var at := _focus_point()
+	var eye := at + cam_offset * z + Vector3(0, lift, 0)
+	var view := Basis.looking_at(at + look_offset - eye).inverse()
+	var tan_v := tan(deg_to_rad(camera.fov * 0.5))
+	var size := get_viewport().get_visible_rect().size
+	var tan_h := tan_v * size.x / size.y
+	for jump: Jump in group:
+		var body := Hill3D.to_3d(jump.pos, Hill3D.lane_z(jump.player - 1)) + Vector3(0, 0.8, 0)
+		var p := view * (body - eye)
+		if p.z > -1.0 or absf(p.x / -p.z) > tan_h * FRAME_FILL \
+				or absf(p.y / -p.z) > tan_v * FRAME_FILL:
+			return false
+	return true
 
 
 func _camera_offset() -> Vector3:
-	match focus.state:
+	match _shot():
 		Jump.State.FLIGHT:
 			return Vector3(-6, 3, 9)     # about level with the jumper, so the drop shows
 		Jump.State.LANDED:
 			return Vector3(-6, 5, 12)
-	var a := focus.angle
+	var a := _angle()
 	var downhill := Vector3(cos(a), -sin(a), 0)
 	var up := Vector3(sin(a), cos(a), 0)
 	if _circling():
@@ -121,20 +182,32 @@ func _camera_offset() -> Vector3:
 
 
 func _look_offset() -> Vector3:
-	match focus.state:
+	match _shot():
 		Jump.State.FLIGHT:
-			return Hill3D.to_3d(focus.vel * 0.12) + Vector3(0, 0.8, 0)
+			var vel := Vector2.ZERO
+			var flying := group.filter(func(j): return j.state == Jump.State.FLIGHT)
+			for jump: Jump in flying:
+				vel += jump.vel
+			return Hill3D.to_3d(vel / flying.size() * 0.12) + Vector3(0, 0.8, 0)
 		Jump.State.LANDED:
 			return Vector3(0, 0.8, 0)
-	var a := focus.angle
+	var a := _angle()
 	if _circling():
 		return Vector3(Jumper3D.SEAT_HIP.x, 1.1, 0)   # the sitting jumpers
 	return Vector3(cos(a), -sin(a), 0) * 10.0 + Vector3(0, 0.8, 0)
 
 
+## The slope under the group, for the shots that follow it.
+func _angle() -> float:
+	var sum := 0.0
+	for jump: Jump in group:
+		sum += jump.angle
+	return sum / group.size()
+
+
 ## Still at the top: on the bar or in the countdown.
 func _at_start() -> bool:
-	return focus.state <= Jump.State.COUNTDOWN
+	return _shot() <= Jump.State.COUNTDOWN
 
 
 ## At the top and not cut to behind the jumpers yet.
@@ -146,7 +219,7 @@ func _circling() -> bool:
 ## (behind and beside a low jumper the hill is higher), easing back down after.
 func _place_camera(delta := 0.0) -> void:
 	var at := _focus_point()
-	var spot := at + cam_offset
+	var spot := at + cam_offset * zoom
 	var need := maxf(hill.height(spot.x, spot.z) + CLEARANCE - spot.y, 0.0)
 	lift = need if need > lift else lerpf(lift, need, 1.0 - exp(-SETTLE * delta))
 	camera.position = spot + Vector3(0, lift, 0)
@@ -154,10 +227,11 @@ func _place_camera(delta := 0.0) -> void:
 
 
 func _snap_camera() -> void:
-	focus = race.leader()
+	group = race.camera_group()
 	focus_blend = Vector3.ZERO
 	orbit = 0.0
 	lift = 0.0
+	zoom = 1.0
 	cam_offset = _camera_offset()
 	look_offset = _look_offset()
 	_place_camera()

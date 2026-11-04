@@ -1,6 +1,6 @@
 extends Node2D
 ## Side view of the race: flat and cheap, handy for debugging or a slow Pi.
-## The camera follows whoever is flying furthest.
+## The camera follows everyone in the air, then the winner down to the finish.
 
 const Race = preload("res://scripts/race.gd")
 const Hill2D = preload("res://scripts/hill_2d.gd")
@@ -50,7 +50,7 @@ func _process(_delta: float) -> void:
 
 
 func _camera_target() -> Vector2:
-	return race.leader().pos + Vector2(10, 2)
+	return Race.middle(race.camera_group()) + Vector2(10, 2)
 
 
 func _snap_camera() -> void:
