@@ -15,7 +15,7 @@ const SHADOWS := true          # turn off if the Pi struggles
 const CAMERA_SMOOTH := 2.5     # higher = camera reaches its new spot faster
 const FOCUS_SMOOTH := 4.0      # how fast the camera moves over to a new leader
 const ORBIT_S := 1.2           # time for the quarter turn round the jumpers
-const FRONT_M := 6.0           # how far down the ramp the front view stands
+const FRONT_M := 7.0           # how far down the ramp the front view stands
 const ORBIT_LIFT := 1.0        # the camera rises this much over the quarter turn
 const CLEARANCE := 3.0         # the camera never gets closer to the snow than this
 const SETTLE := 1.5            # how fast it eases back down once the snow drops away

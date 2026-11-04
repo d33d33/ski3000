@@ -151,10 +151,14 @@ A perfect jump flies just as far at every level; the easier ones forgive
 more mistakes. Keyboard players count as 40 kg, so Medium.
 5. **Step off the board** to jump again.
 
-Up to two players race side by side, one board each: player 1 in blue on
-the left lane, player 2 in red on the right. Everyone who is playing steps
-on, and the countdown starts once they are all weighed. The camera follows
-whoever is flying furthest, and the longest jump without a fall wins.
+Up to four players race side by side, one board each: player 1 in blue,
+player 2 in red, player 3 in green and player 4 in yellow. Seen from behind,
+players 1 and 3 are on the left of the ramp and 2 and 4 on the right, like
+their panels and balance gauges on screen (1 and 2 at the top and on the
+outside, 3 and 4 at the bottom and on the inside). Everyone who is playing
+steps on, and the countdown starts once they are all weighed. The camera
+follows whoever is flying furthest, and the longest jump without a fall
+wins; equal jumps share the win.
 
 A player without a board can join on the keyboard by pressing one of their
 keys (the lean drifts on its own, so keep correcting it):
@@ -163,6 +167,8 @@ keys (the lean drifts on its own, so keep correcting it):
 | --- | --- | --- |
 | 1 | Up / Down | Space |
 | 2 | W / S | E |
+| 3 | T / G | Y |
+| 4 | I / K | O |
 
 After a run, step off the boards to go again, or press Enter.
 
@@ -250,10 +256,10 @@ Jump results are printed to the console, which helps when tuning on the Pi.
 ### Multiplayer
 
 The bridge handles up to four boards: each new board gets the lowest free
-player number, and its datagrams carry that number. The game has two players
-for now. More means raising `PLAYERS` and adding a color in
-[race.gd](game/scripts/race.gd), a lane in `LANES` in
-[hill_3d.gd](game/scripts/hill_3d.gd) (the in-run may need to get wider), and
+player number, and its datagrams carry that number, so the game's four
+players match the bridge's default `--players 4`. The player count and colors
+are in [race.gd](game/scripts/race.gd), the lanes and the in-run's width
+(`LANES`, `INRUN_HALF`) in [hill_3d.gd](game/scripts/hill_3d.gd), and the
 keys in [board_input.gd](game/scripts/board_input.gd).
 
 ## Troubleshooting

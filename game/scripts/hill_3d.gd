@@ -6,8 +6,10 @@ extends Node3D
 const HillProfile = preload("res://scripts/hill_profile.gd")
 const Jump = preload("res://scripts/jump.gd")
 
-const INRUN_HALF := 2.0        # half width of the in-run deck
-const LANES := [-0.9, 0.9]     # one per player, across the in-run (Race.PLAYERS)
+const INRUN_HALF := 3.2        # half width of the in-run deck
+# One per player, across the in-run (Race.PLAYERS). Seen from behind, players
+# 1 and 3 are on the left, 2 and 4 on the right, like their HUD panels.
+const LANES := [-2.4, 2.4, -0.8, 0.8]
 const DECK_M := 1.0            # deck thickness
 const WALL_M := 1.0            # side walls stand this high above the deck
 const WALL_THICK := 0.3

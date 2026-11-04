@@ -12,8 +12,9 @@ enum Phase { GATHER, RUN, RESULTS }
 
 signal run_reset               # everyone back on the start bar; views snap their cameras
 
-const PLAYERS := 2             # one lane each in the 3D view (Hill3D.LANES)
-const COLORS := [Color(0.15, 0.35, 0.9), Color(0.9, 0.2, 0.15)]
+const PLAYERS := 4             # one lane each in the 3D view (Hill3D.LANES)
+# Blue, red, green, yellow
+const COLORS := [Color(0.15, 0.35, 0.9), Color(0.9, 0.2, 0.15), Color(0.15, 0.65, 0.3), Color(0.95, 0.75, 0.1)]
 const RETRY_S := 1.5           # how long the results show before you can go again
 
 var hill := HillProfile.new()
@@ -90,6 +91,13 @@ func winner() -> Jump:
 	return best
 
 
+## Everyone who tied with the winner (perfect jumps all fly the same).
+func winners() -> Array:
+	var best := winner()
+	return racers().filter(func(j): return j.fell == best.fell \
+			and absf(j.distance - best.distance) < 0.05)
+
+
 ## The line in the middle of the screen.
 func message() -> String:
 	match phase:
@@ -104,12 +112,21 @@ func message() -> String:
 		Phase.RESULTS:
 			var everyone := racers()
 			var text: String = everyone[0].result() if everyone.size() == 1 \
-					else "Player %d wins!" % winner().player
+					else _winners_text()
 			if phase_time > RETRY_S:
 				var boards := everyone.any(func(j): return BoardInput.has_board(j.player))
 				text += "\nStep off to jump again" if boards else "\nPress Enter to jump again"
 			return text
 	return ""
+
+
+func _winners_text() -> String:
+	var names := winners().map(func(j): return str(j.player))
+	if names.size() == 1:
+		return "Player %s wins!" % names[0]
+	if names.size() == racers().size():
+		return "It's a tie!"
+	return "Players %s and %s win!" % [", ".join(names.slice(0, -1)), names[-1]]
 
 
 func _set_phase(new_phase: Phase) -> void:

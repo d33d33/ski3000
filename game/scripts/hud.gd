@@ -1,7 +1,9 @@
 extends CanvasLayer
 ## On-screen text and balance gauges, shared by the 2D and 3D views: the
 ## race's message in the middle, and for each player a panel and a gauge on
-## their side of the screen (player 1 left, player 2 right).
+## their side of the screen. Players 1 and 3 are on the left, 2 and 4 on the
+## right, like their lanes; 1 and 2 have the top panels and outer gauges,
+## 3 and 4 the bottom panels and inner gauges.
 
 const Jump = preload("res://scripts/jump.gd")
 const Race = preload("res://scripts/race.gd")
@@ -24,6 +26,7 @@ func _ready() -> void:
 
 	for i in Race.PLAYERS:
 		var right := i % 2 == 1
+		var inner := i >= 2
 		var panel := Label.new()
 		panel.add_theme_font_size_override("font_size", 20)
 		panel.add_theme_constant_override("outline_size", 8)
@@ -37,7 +40,14 @@ func _ready() -> void:
 		else:
 			panel.offset_left = 24
 			panel.offset_right = 440
-		panel.offset_top = 20
+		if inner:
+			panel.anchor_top = 1.0
+			panel.anchor_bottom = 1.0
+			panel.offset_top = -150
+			panel.offset_bottom = -20
+			panel.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		else:
+			panel.offset_top = 20
 		panels.append(panel)
 		add_child(panel)
 
@@ -47,14 +57,15 @@ func _ready() -> void:
 		meter.anchor_bottom = 0.5
 		meter.offset_top = -160
 		meter.offset_bottom = 160
+		var edge := 92.0 if inner else 44.0       # distance from the screen edge
 		if right:
 			meter.anchor_left = 1.0
 			meter.anchor_right = 1.0
-			meter.offset_left = -80
-			meter.offset_right = -44
+			meter.offset_left = -edge - 36.0
+			meter.offset_right = -edge
 		else:
-			meter.offset_left = 44
-			meter.offset_right = 80
+			meter.offset_left = edge
+			meter.offset_right = edge + 36.0
 		meters.append(meter)
 		add_child(meter)
 

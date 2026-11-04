@@ -15,10 +15,14 @@ const KEYBOARD_PUSH_S := 0.25
 const KEYS := {
 	1: [KEY_UP, KEY_DOWN, KEY_SPACE],
 	2: [KEY_W, KEY_S, KEY_E],
+	3: [KEY_T, KEY_G, KEY_Y],
+	4: [KEY_I, KEY_K, KEY_O],
 }
 const KEY_HINTS := {
 	1: "Up/Down to balance, Space to push off",
 	2: "W/S to balance, E to push off",
+	3: "T/G to balance, Y to push off",
+	4: "I/K to balance, O to push off",
 }
 
 var _udp := PacketPeerUDP.new()
