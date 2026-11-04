@@ -38,7 +38,7 @@ const LEVELS := {
 
 # In-run
 const FRICTION := 0.03
-const INRUN_DRAG := 0.0025     # air drag per metre, crouched and centered
+const INRUN_DRAG := 0.003      # air drag per metre, crouched and centered
 const WOBBLE_DRAG := 0.004     # extra drag at full lean
 const STAND_DRAG := 0.004      # extra drag after standing up too early
 const PUSH_WINDOW_M := 10.0    # a push in the last metres before the lip counts
@@ -49,11 +49,17 @@ const PUSH_REARM := 1.1        # load / body weight to drop under before the nex
 const POP_SPEED := 14.0        # m/s up off the slope after a perfect push
 const POP_MIN := 0.3           # share of it you get with no push at all
 const POP_GRAVITY := 5.0       # m/s² slowing the pop
-const GLIDE_GRAVITY := 0.85    # m/s² pulling you back down while gliding
+const GLIDE_GRAVITY := 0.8     # m/s² pulling you back down while gliding
 const LATE_SINK := 1.5         # the glide sinks this much faster after a bad push
 const GLIDE_BOOST := 4.0       # m/s added to the glide by a perfect push
 const FLIGHT_LEAN := 0.5       # in the air the target is this far forward, on the toes
-const OUTRUN_BRAKE := 6.0      # m/s² after landing
+
+# After landing everyone slides all the way down to the finish, fast (arcade:
+# extra gravity), and stops on the flat. With ~6.5 s on the in-run and an
+# average flight, a run lasts about 20 s from the start to the finish.
+const SLIDE_BOOST := 1.5       # times gravity down the slope
+const SLIDE_DRAG := 0.002      # per metre: tops out near 190 km/h
+const FINISH_X := HillProfile.OUTRUN_X + 20.0   # where everyone comes to a stop
 
 var player := 1
 var hill: HillProfile          # shared by all players, set before adding the node
@@ -296,12 +302,25 @@ func _land() -> void:
 	_enter(State.LANDED)
 
 
+## Down to the bottom of the hill, then braking on the flat to stop at the
+## finish.
 func _outrun(delta: float) -> void:
-	speed = maxf(speed - OUTRUN_BRAKE * delta, 0.0)
 	var a := hill.landing_angle(pos.x)
-	pos.x += speed * cos(a) * delta
+	if pos.x >= HillProfile.OUTRUN_X:
+		speed -= speed * speed / (2.0 * maxf(FINISH_X - pos.x, 0.5)) * delta
+	else:
+		speed += (G * sin(a) * SLIDE_BOOST - FRICTION * G * cos(a) - SLIDE_DRAG * speed * speed) * delta
+	speed = maxf(speed, 0.0)
+	pos.x = minf(pos.x + speed * cos(a) * delta, FINISH_X)
+	if speed < 0.5 or pos.x >= FINISH_X - 0.05:
+		speed = 0.0
 	pos.y = hill.landing_y(pos.x)
 	angle = a
+
+
+## Landed and stopped at the finish.
+func is_finished() -> bool:
+	return state == State.LANDED and speed == 0.0
 
 
 ## The lean to hold right now: centered on the in-run, forward in the air.

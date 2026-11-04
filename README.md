@@ -134,6 +134,10 @@ nobody on the board.
    their skis: the green band on the gauge moves up to show where. Holding
    the marker in it makes you glide furthest; staying centered or leaning
    too far costs distance, and landing leaning back is a fall.
+5. **Slide down to the finish.** After landing everyone races down the rest
+   of the hill and stops at the bottom, in front of the crowd. The results
+   show once the last jumper has stopped.
+6. **Step off the board** to jump again.
 
 The flight is arcade, tuned for kids rather than for physics: an average
 jump goes about 170 m, a perfect one past the gold line at 340 m. The red
@@ -149,7 +153,10 @@ The weigh-in also sets each player's difficulty, shown next to their name:
 
 A perfect jump flies just as far at every level; the easier ones forgive
 more mistakes. Keyboard players count as 40 kg, so Medium.
-5. **Step off the board** to jump again.
+
+A run lasts about 20 s from the go to the finish: about 6.5 s on the in-run,
+then the flight and the slide share the rest. A long flight leaves less hill
+to slide down, so everyone finishes at about the same time (18 to 22 s).
 
 Up to four players race side by side, one board each: player 1 in blue,
 player 2 in red, player 3 in green and player 4 in yellow. Seen from behind,
@@ -236,7 +243,9 @@ how much balance matters in the air (`sink`) and when a landing is a fall
 (`crash`); `EASY_BELOW_KG` and `HARD_ABOVE_KG` set the weights. The rest is
 shared: the take-off window, how far forward to lean in the air
 (`FLIGHT_LEAN`), and the flight: `POP_SPEED` for how high a good push sends
-you, `GLIDE_GRAVITY` for how long you glide. The hill's size and the K-point / gold line are in
+you, `GLIDE_GRAVITY` for how long you glide, and the slide down:
+`SLIDE_BOOST` and `SLIDE_DRAG` for how fast, `FINISH_X` for where it stops.
+The hill's size and the K-point / gold line are in
 [game/scripts/hill_profile.gd](game/scripts/hill_profile.gd).
 Board-specific settings are in
 [game/scripts/board_input.gd](game/scripts/board_input.gd):

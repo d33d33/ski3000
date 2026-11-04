@@ -2,8 +2,8 @@ extends Node
 ## The race: one jump per player, side by side on the same ramp. Everyone
 ## present (on a board, or joined on the keyboard) steps on and is weighed;
 ## once they are all ready, their countdowns start together. When everyone
-## has landed the results show, and stepping off the boards (or Enter)
-## starts the next run.
+## has slid down to the finish the results show, and stepping off the
+## boards (or Enter) starts the next run.
 
 const HillProfile = preload("res://scripts/hill_profile.gd")
 const Jump = preload("res://scripts/jump.gd")
@@ -49,7 +49,7 @@ func _physics_process(delta: float) -> void:
 					jump.start()
 				_set_phase(Phase.RUN)
 		Phase.RUN:
-			if racers().all(func(j): return j.state == Jump.State.LANDED):
+			if racers().all(func(j): return j.is_finished()):
 				_set_phase(Phase.RESULTS)
 		Phase.RESULTS:
 			if phase_time > RETRY_S and _boards_empty():
@@ -65,16 +65,26 @@ func racers() -> Array:
 	return jumps.filter(func(j): return j.is_racing())
 
 
-## The jumper the camera follows: whoever is furthest down the hill and
-## still going; once everyone has landed, the winner.
+## The jumper the camera follows: anyone still flying comes first, then the
+## in-run, then the slide down, each time whoever is furthest down the hill;
+## once everyone has stopped, the winner.
 func leader() -> Jump:
 	var best: Jump = null
 	for jump: Jump in racers():
-		if jump.state != Jump.State.LANDED and (best == null or jump.pos.x > best.pos.x):
+		if _camera_rank(jump) > 0 and (best == null or _camera_rank(jump) > _camera_rank(best) \
+				or (_camera_rank(jump) == _camera_rank(best) and jump.pos.x > best.pos.x)):
 			best = jump
 	if best == null and phase == Phase.RESULTS:
 		best = winner()
 	return best if best else jumps[0]
+
+
+func _camera_rank(jump: Jump) -> int:
+	if jump.state == Jump.State.FLIGHT:
+		return 3
+	if jump.state == Jump.State.LANDED:
+		return 0 if jump.is_finished() else 1
+	return 2
 
 
 ## Longest jump without a fall (or the longest fall, if everyone fell).
