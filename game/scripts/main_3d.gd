@@ -4,7 +4,7 @@ extends Node3D
 ## everyone is ready, then a cut to behind them for the in-run, and in the
 ## air swinging to the side, pulled back far enough to keep every jumper
 ## still flying in the frame. Once the last one lands it follows the winner
-## down to the finish.
+## down to the finish, then swings round in front of them as they celebrate.
 
 const Race = preload("res://scripts/race.gd")
 const Jump = preload("res://scripts/jump.gd")
@@ -25,6 +25,8 @@ const FRONT_M := 7.0           # how far down the ramp the front view stands
 const ORBIT_LIFT := 1.0        # the camera rises this much over the quarter turn
 const CLEARANCE := 3.0         # the camera never gets closer to the snow than this
 const SETTLE := 1.5            # how fast it eases back down once the snow drops away
+const TURN_SPEED := 3.0        # how fast a celebrating winner turns to face the camera
+const PODIUM := Vector3(5.5, 1.6, 2.2)   # the celebration shot: ahead of the winner, off to their side
 
 var race: Race
 var hill: Hill3D
@@ -44,6 +46,7 @@ var look_offset := Vector3.ZERO
 var orbit := 0.0               # 0 facing the jumpers, 1 a quarter turn round: then cut
 var lift := 0.0                # extra height keeping the camera above the snow
 var zoom := 1.0                # how many times further back than usual
+var turns: Array[float] = []   # each jumper's turn round, radians: winners face the camera
 
 
 func _ready() -> void:
@@ -58,6 +61,7 @@ func _ready() -> void:
 	for i in Race.PLAYERS:
 		var jumper := Jumper3D.new(Race.COLORS[i])
 		jumpers.append(jumper)
+		turns.append(0.0)
 		add_child(jumper)
 	camera = Camera3D.new()
 	camera.fov = 65.0
@@ -75,8 +79,13 @@ func _process(delta: float) -> void:
 		var jump := race.jumps[i]
 		var jumper := jumpers[i]
 		jumper.visible = jump.is_present() or jump.is_racing()
-		jumper.position = Hill3D.to_3d(jump.pos, Hill3D.lane_z(i))
-		jumper.rotation = Vector3(0, 0, -jump.angle)
+		jumper.position = Hill3D.to_3d(jump.pos, Hill3D.lane_z(i)) + Vector3(0, jumper.hop, 0)
+		var facing := 0.0
+		if jump.pose == Jump.Pose.CELEBRATE:
+			var to_camera := camera.position - jumper.position
+			facing = atan2(-to_camera.z, to_camera.x)
+		turns[i] = lerp_angle(turns[i], facing, 1.0 - exp(-TURN_SPEED * delta))
+		jumper.rotation = Vector3(0, turns[i], -jump.angle)
 		jumper.pose = jump.pose
 		jumper.lean = jump.lean
 		jumper.slope = jump.angle
@@ -168,6 +177,9 @@ func _camera_offset() -> Vector3:
 		Jump.State.FLIGHT:
 			return Vector3(-6, 3, 9)     # about level with the jumper, so the drop shows
 		Jump.State.LANDED:
+			if _celebrating():
+				var lane := Hill3D.lane_z(group[0].player - 1)
+				return Vector3(PODIUM.x, PODIUM.y, lane + signf(lane) * PODIUM.z)
 			return Vector3(-6, 5, 12)
 	var a := _angle()
 	var downhill := Vector3(cos(a), -sin(a), 0)
@@ -190,6 +202,8 @@ func _look_offset() -> Vector3:
 				vel += jump.vel
 			return Hill3D.to_3d(vel / flying.size() * 0.12) + Vector3(0, 0.8, 0)
 		Jump.State.LANDED:
+			if _celebrating():
+				return Vector3(0, 1.1, Hill3D.lane_z(group[0].player - 1))
 			return Vector3(0, 0.8, 0)
 	var a := _angle()
 	if _circling():
@@ -203,6 +217,12 @@ func _angle() -> float:
 	for jump: Jump in group:
 		sum += jump.angle
 	return sum / group.size()
+
+
+## The race is over and the camera's winner is celebrating (not when
+## everyone fell).
+func _celebrating() -> bool:
+	return race.phase == Race.Phase.RESULTS and group[0].pose == Jump.Pose.CELEBRATE
 
 
 ## Still at the top: on the bar or in the countdown.
@@ -227,6 +247,7 @@ func _place_camera(delta := 0.0) -> void:
 
 
 func _snap_camera() -> void:
+	turns.fill(0.0)
 	group = race.camera_group()
 	focus_blend = Vector3.ZERO
 	orbit = 0.0

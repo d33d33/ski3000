@@ -136,7 +136,9 @@ nobody on the board.
    too far costs distance, and landing leaning back is a fall.
 5. **Slide down to the finish.** After landing everyone races down the rest
    of the hill and stops at the bottom, in front of the crowd. The results
-   show once the last jumper has stopped.
+   show once the last jumper has stopped, and the winner celebrates: the
+   camera swings round in front of them as they hop on their skis, arms in
+   the air, under a shower of confetti (unless they fell).
 6. **Step off the board** to jump again.
 
 The flight is arcade, tuned for kids rather than for physics: an average

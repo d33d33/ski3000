@@ -51,6 +51,7 @@ func _physics_process(delta: float) -> void:
 		Phase.RUN:
 			if racers().all(func(j): return j.is_finished()):
 				_set_phase(Phase.RESULTS)
+				_celebrate()
 		Phase.RESULTS:
 			if phase_time > RETRY_S and _boards_empty():
 				_reset()
@@ -134,6 +135,13 @@ func _winners_text() -> String:
 	if names.size() == racers().size():
 		return "It's a tie!"
 	return "Players %s and %s win!" % [", ".join(names.slice(0, -1)), names[-1]]
+
+
+## The winners hop and cheer at the finish (nobody does if they all fell).
+func _celebrate() -> void:
+	for jump: Jump in winners():
+		if not jump.fell:
+			jump.pose = Jump.Pose.CELEBRATE
 
 
 func _set_phase(new_phase: Phase) -> void:

@@ -12,7 +12,7 @@ extends Node
 const HillProfile = preload("res://scripts/hill_profile.gd")
 
 enum State { WAITING, WEIGHING, READY, COUNTDOWN, INRUN, FLIGHT, LANDED }
-enum Pose { CROUCH, STAND, FLY, FALLEN, SIT, CHEER }
+enum Pose { CROUCH, STAND, FLY, FALLEN, SIT, CHEER, CELEBRATE }
 enum Level { EASY, MEDIUM, HARD }
 
 const G := 9.81

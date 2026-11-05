@@ -2,7 +2,8 @@ extends Node3D
 ## Chunky, big-headed kid jumper: a round head with a helmet, rainbow goggles
 ## pushed up on it, big shiny eyes and freckles; a short body in a puffy
 ## jacket in the player's color, mittens, boots and orange skis.
-## Feet at the origin, facing +x, y up.
+## Feet at the origin, facing +x, y up. The winner celebrates: hopping on
+## their skis, arms pumping overhead, under a fountain of confetti.
 
 const Jump = preload("res://scripts/jump.gd")
 const Pose = Jump.Pose
@@ -27,6 +28,9 @@ const SHOULDER_Z := 0.22
 const HAND_Z := 0.32
 const CHEER_HAND_Z := 0.42
 const V_ANGLE := 0.25          # how far each ski opens in the V, radians
+const HOP_M := 0.35            # how high the winner hops
+const HOP_SPEED := 5.5         # hops are PI / HOP_SPEED seconds apart
+const CONFETTI := [Color(1.0, 0.3, 0.45), Color(1.0, 0.75, 0.2), Color(0.3, 0.85, 0.45), Color(0.25, 0.6, 1.0), Color(0.75, 0.4, 1.0)]
 
 const _SEAT := Vector2(-0.4, 0.8)
 ## Where the hips rest on the start bar, from the feet: level and plumb, not
@@ -43,6 +47,7 @@ const POSES := {
 	Pose.FALLEN: [Vector2(-0.5, 0.1), Vector2(-1.0, 0.15), Vector2(-1.6, 0.2), Vector2(-1.2, 0.45)],
 	Pose.SIT: [Vector2(0.2, 0.5), _SEAT, Vector2(-0.3, 1.35), Vector2(0.05, 0.75)],
 	Pose.CHEER: [Vector2(0.2, 0.5), _SEAT, Vector2(-0.3, 1.35), Vector2(-0.2, 2.0)],
+	Pose.CELEBRATE: [Vector2(0.08, 0.5), Vector2(0.0, 0.95), Vector2(0.02, 1.5), Vector2(0.1, 2.15)],
 }
 
 var pose := Pose.CROUCH:
@@ -59,6 +64,9 @@ var lean := 0.0:
 ## Slope under the skis, radians: lets the sitting poses stay upright.
 var slope := 0.0
 
+## How high the jumper is off the snow while celebrating: the view lifts it.
+var hop := 0.0
+
 var _time := 0.0               # drives the fidgeting and cheering
 
 var _skis: Array[Node3D] = []
@@ -70,6 +78,7 @@ var _mittens: Array[MeshInstance3D] = []
 var _torso: MeshInstance3D
 var _stripe: MeshInstance3D
 var _head: Node3D
+var _confetti: CPUParticles3D
 
 
 func _init(suit := Color(0.2, 0.55, 0.9)) -> void:
@@ -84,11 +93,12 @@ func _init(suit := Color(0.2, 0.55, 0.9)) -> void:
 	_torso = _part(_limb(0.2), suit)
 	_stripe = _part(_limb(0.215), suit.lightened(0.55))
 	_head = _build_head(helmet)
+	_confetti = _build_confetti()
 	_apply()
 
 
 func _process(delta: float) -> void:
-	if pose == Pose.SIT or pose == Pose.CHEER:
+	if pose == Pose.SIT or pose == Pose.CHEER or pose == Pose.CELEBRATE:
 		_time += delta
 		_apply()
 
@@ -105,15 +115,31 @@ func _apply() -> void:
 	var hip: Vector2 = joints[1] * BODY_SCALE
 	var shoulder: Vector2 = joints[2] * BODY_SCALE
 	var hand: Vector2 = joints[3] * BODY_SCALE
+	var hands := [hand, hand]
+	hop = 0.0
 	if pose == Pose.SIT:
 		shoulder.x += sin(_time * 1.7) * 0.04         # idle sway
 	elif pose == Pose.CHEER:
 		hand.y += absf(sin(_time * 7.0)) * 0.15       # waving arms
+		hands = [hand, hand]
+	elif pose == Pose.CELEBRATE:
+		# Hop, landing with bent knees, each arm pumping in turn
+		var up := absf(sin(_time * HOP_SPEED))
+		hop = HOP_M * up
+		var squat := (1.0 - up) * (1.0 - up) * 0.12
+		knee.x += squat
+		hip.y -= squat
+		shoulder.y -= squat
+		hand.y -= squat
+		for i in 2:
+			hands[i] = hand + Vector2(0, 0.1 * sin(_time * HOP_SPEED * 2.0 + PI * i))
+	_confetti.emitting = pose == Pose.CELEBRATE
 	knee = knee.rotated(-tilt)
 	hip = hip.rotated(-tilt)
 	shoulder = shoulder.rotated(-tilt)
-	hand = hand.rotated(-tilt)
-	var hand_z := CHEER_HAND_Z if pose == Pose.CHEER else HAND_Z
+	for i in 2:
+		hands[i] = (hands[i] as Vector2).rotated(-tilt)
+	var hand_z := CHEER_HAND_Z if pose == Pose.CHEER or pose == Pose.CELEBRATE else HAND_Z
 
 	var yaw := 0.0
 	var pitch := 0.0
@@ -133,8 +159,8 @@ func _apply() -> void:
 		_boots[i].transform = Transform3D(ski, Vector3(0, 0.02, z) + ski * Vector3(0.03, 0.11, 0))
 		_place(_shins[i], Vector3(0, 0.16, z), _at(knee, z))
 		_place(_thighs[i], _at(knee, z), _at(hip, z * 0.8))
-		_place(_arms[i], _at(shoulder, side * SHOULDER_Z), _at(hand, side * hand_z))
-		_mittens[i].position = _at(hand, side * hand_z)
+		_place(_arms[i], _at(shoulder, side * SHOULDER_Z), _at(hands[i], side * hand_z))
+		_mittens[i].position = _at(hands[i], side * hand_z)
 	_place(_torso, _at(hip, 0.0), _at(shoulder, 0.0))
 	_place(_stripe, _at(hip.lerp(shoulder, 0.55), 0.0), _at(hip.lerp(shoulder, 0.8), 0.0))
 
@@ -194,6 +220,45 @@ func _build_head(helmet_color: Color) -> Node3D:
 	tuft.position = Vector3(0.21, 0.13, 0.05)
 	tuft.scale = Vector3(0.6, 0.5, 1.2)
 	return head
+
+
+## A fountain of paper bits above the head, left behind in the air as the
+## jumper moves. Off until they win.
+func _build_confetti() -> CPUParticles3D:
+	var paper := QuadMesh.new()
+	paper.size = Vector2(0.14, 0.09)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paper.material = m
+	var colors := Gradient.new()   # each bit of paper picks one of these
+	colors.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	colors.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8])
+	colors.colors = PackedColorArray(CONFETTI)
+
+	var c := CPUParticles3D.new()
+	c.mesh = paper
+	c.emitting = false
+	c.amount = 120
+	c.lifetime = 2.5
+	c.local_coords = false
+	c.position = Vector3(0, 1.9, 0)
+	c.direction = Vector3.UP
+	c.spread = 35.0
+	c.initial_velocity_min = 3.5
+	c.initial_velocity_max = 6.0
+	c.gravity = Vector3(0, -4.0, 0)
+	c.damping_min = 1.0
+	c.damping_max = 2.0
+	c.angle_min = 0.0
+	c.angle_max = 360.0
+	c.angular_velocity_min = -360.0
+	c.angular_velocity_max = 360.0
+	c.color_initial_ramp = colors
+	add_child(c)
+	return c
 
 
 ## Orange ski with a turned-up tip; its pivot is under the boot.

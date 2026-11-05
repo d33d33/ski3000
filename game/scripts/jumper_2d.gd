@@ -18,6 +18,7 @@ const POSES := {
 	Pose.FALLEN: [Vector2(0, 0), Vector2(-0.5, -0.1), Vector2(-1.0, -0.15), Vector2(-1.6, -0.2)],
 	Pose.SIT: [Vector2(0, 0), Vector2(0.2, -0.5), Vector2(-0.4, -0.8), Vector2(-0.3, -1.35)],
 	Pose.CHEER: [Vector2(0, 0), Vector2(0.2, -0.5), Vector2(-0.4, -0.8), Vector2(-0.3, -1.35)],
+	Pose.CELEBRATE: [Vector2(0, 0), Vector2(0.1, -0.5), Vector2(0, -0.95), Vector2(0.1, -1.5)],
 }
 
 var pose := Pose.CROUCH:
