@@ -9,14 +9,21 @@ total is in kg, x / y are the center of mass in cm from the middle of the
 board (0 with nobody on it). Boards are picked up as they connect, and each
 one gets the lowest free player number.
 
+A paired board whose front button is pressed doesn't call the Pi: it blinks
+for a few seconds waiting to be called. So while seats are free, the bridge
+keeps calling every paired board that isn't connected, one at a time.
+
 Linux only reports a board when its reading changes, so an empty, still
 board can go quiet for seconds. Every board's last reading is therefore
 re-sent at least every HEARTBEAT_S, so the game knows it is still there.
 """
 import argparse
+import glob
 import json
 import select
 import socket
+import subprocess
+import threading
 import time
 
 from evdev import InputDevice, list_devices, ecodes
@@ -25,6 +32,8 @@ from balance import CODES, center_of_mass, tare
 
 RESCAN_S = 2.0      # how often to look for newly connected boards
 HEARTBEAT_S = 0.1   # longest time between two datagrams for a connected board
+BOARD_NAME = "Nintendo RVL-WBC-01"
+CALL_PAUSE_S = 1.0  # pause between two calls, leaving the radio to the boards
 
 
 class Board:
@@ -60,6 +69,53 @@ def scan(boards, max_players):
         print(f"Player {player}: ready")
 
 
+def connected_addresses():
+    """Bluetooth addresses the kernel has an input device for."""
+    found = set()
+    for path in glob.glob("/sys/bus/hid/devices/*/uevent"):
+        try:
+            with open(path) as f:
+                for line in f:
+                    if line.startswith("HID_UNIQ="):
+                        found.add(line[len("HID_UNIQ="):].strip().upper())
+        except OSError:
+            pass
+    return found
+
+
+def bluetoothctl(*args):
+    try:
+        return subprocess.run(["bluetoothctl", *args], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=15).stdout
+    except subprocess.TimeoutExpired:
+        return ""
+
+
+def paired_boards():
+    return [line.split()[1] for line in bluetoothctl("devices", "Paired").splitlines()
+            if line.startswith("Device ") and BOARD_NAME in line]
+
+
+def keep_calling_boards(seats_free):
+    """Call every paired board that isn't connected, for as long as the bridge
+    runs. A call to a board that is off takes about 5 s to give up; a board
+    blinking after its front button was pressed answers and connects."""
+    try:
+        while True:
+            called = False
+            if seats_free():
+                for mac in paired_boards():
+                    if mac.upper() in connected_addresses() or not seats_free():
+                        continue
+                    bluetoothctl("connect", mac)
+                    called = True
+                    time.sleep(CALL_PAUSE_S)
+            if not called:
+                time.sleep(RESCAN_S)
+    except OSError as e:
+        print(f"Not calling paired boards ({e}): press sync and run pair_board.sh to connect one.")
+
+
 def send(sock, target, board):
     xy = center_of_mass(board.c) or (0.0, 0.0)
     msg = {
@@ -85,6 +141,8 @@ def main():
     target = (args.host, args.port)
     boards = {}  # fd -> Board
     next_scan = 0.0
+    threading.Thread(target=keep_calling_boards,
+                     args=(lambda: len(boards) < args.players,), daemon=True).start()
 
     print(f"Sending to {args.host}:{args.port}. Waiting for Balance Boards...")
     while True:

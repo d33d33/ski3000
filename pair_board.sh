@@ -51,6 +51,12 @@ if ! command -v bluetoothctl >/dev/null; then
 	echo "bluetoothctl is missing: sudo apt install bluez" >&2
 	exit 1
 fi
+if pgrep -f balance_bridge.py >/dev/null; then
+	# The bridge keeps calling paired boards, with their old pairing, which
+	# gets in the way of pairing a board afresh.
+	echo "Stop the game and balance_bridge.py first, then rerun this script." >&2
+	exit 1
+fi
 if ! lsmod | grep -q '^hid_wiimote'; then
 	sudo modprobe hid-wiimote
 fi
@@ -129,7 +135,7 @@ fi
 echo "Connected: the front LED stays on. Keep the board empty for a few"
 echo "seconds while the bridge (if it is running) tares it."
 if [ "$paired" = 1 ]; then
-	echo "Next time, the front button is enough to reconnect it."
+	echo "Next time, press the front button while the bridge or the game runs."
 else
 	echo "Next time, press sync and run this script again."
 fi

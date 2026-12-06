@@ -9,7 +9,7 @@ The repo has these parts:
 | --- | --- |
 | [balance.py](balance.py) | Live readout of the board in the terminal: four corners, total weight, center of mass. Use it to check the board works. |
 | [pair_board.sh](pair_board.sh) | Pairs a new board with the Pi. |
-| [balance_bridge.py](balance_bridge.py) | Reads every connected board and streams it to the game over UDP (port 4242). |
+| [balance_bridge.py](balance_bridge.py) | Reads every connected board and streams it to the game over UDP (port 4242), and connects paired boards when their front button is pressed. |
 | [game/](game/) | The game, a [Godot 4.7](https://godotengine.org) project, in 3D with a 2D side view as a fallback. |
 
 ```
@@ -66,8 +66,14 @@ cd ski3000
 When it asks, open the battery cover under the board and press the red
 **sync** button (the front LED blinks). The script finds the board, pairs,
 trusts and connects it; the LED then stays on. Do it once per board, one
-board at a time: boards that are already connected are left alone. After
-that, the front button is enough to reconnect a board.
+board at a time: boards that are already connected are left alone, and
+the bridge (or the game) must not be running.
+
+After that, press the front button to switch a board on while the bridge is
+running (on its own or through `play.sh`). A board doesn't call the Pi by
+itself: it blinks for a few seconds waiting to be called, and the bridge
+keeps calling every paired board that isn't connected until all the
+players' seats are taken.
 
 Pressing sync makes a board forget its pairing, so syncing a board the Pi
 already knows makes the script forget it on the Pi too and pair it afresh.
@@ -278,9 +284,10 @@ keys in [board_input.gd](game/scripts/board_input.gd).
 ## Troubleshooting
 
 - **Board not found**: it fell asleep or disconnected. Press the front button
-  to reconnect; if that does not work, run `./pair_board.sh` and press the
-  red sync button. Right after a board switches off, the Pi takes about 20
-  seconds to notice, and the front button doesn't reconnect it until then.
+  with the bridge running; if that does not work, stop the bridge, run
+  `./pair_board.sh` and press the red sync button. Right after a board
+  switches off, the Pi takes about 20 seconds to notice, and the front
+  button doesn't reconnect it until then.
 - **One corner reads a few kg when empty**: handled by the tare at startup.
   Large drift usually comes from weak batteries or carpet / an uneven floor.
 - **X or Y go the wrong way**: the board is oriented differently from the
