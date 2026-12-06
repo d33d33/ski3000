@@ -1,14 +1,14 @@
 # ski3000
 
 A ski jump game played on a Wii Balance Board, in the spirit of the Wii Fit
-mini game, running on a Raspberry Pi. One board per player (single player for
-now).
+mini game, running on a Raspberry Pi. One board per player, up to four.
 
-The repo has three parts:
+The repo has these parts:
 
 | Part | What it does |
 | --- | --- |
 | [balance.py](balance.py) | Live readout of the board in the terminal: four corners, total weight, center of mass. Use it to check the board works. |
+| [pair_board.sh](pair_board.sh) | Pairs a new board with the Pi. |
 | [balance_bridge.py](balance_bridge.py) | Reads every connected board and streams it to the game over UDP (port 4242). |
 | [game/](game/) | The game, a [Godot 4.7](https://godotengine.org) project, in 3D with a 2D side view as a fallback. |
 
@@ -40,40 +40,7 @@ sudo modprobe hid-wiimote
 Use the apt package rather than pip: pip is not installed on Raspberry Pi OS
 Lite, and the system package avoids conflicts with the system Python.
 
-## 2. Pair the board
-
-Open the battery cover under the board to reach the red **sync** button, then:
-
-```bash
-bluetoothctl
-```
-
-```
-power on
-agent on
-default-agent
-scan on
-```
-
-Press the red sync button (the front LED blinks). When `Nintendo RVL-WBC-01`
-appears, using its MAC address:
-
-```
-pair XX:XX:XX:XX:XX:XX
-trust XX:XX:XX:XX:XX:XX
-connect XX:XX:XX:XX:XX:XX
-scan off
-exit
-```
-
-The LED stays solid once connected. The board is only discoverable for about
-20 seconds, so press sync again if pairing fails.
-
-To check it works, run `sudo evtest`, pick "Nintendo Wii Remote Balance
-Board" and step on it: `ABS_HAT0X`, `ABS_HAT0Y`, `ABS_HAT1X` and `ABS_HAT1Y`
-should change.
-
-## 3. Get the code onto the Pi
+## 2. Get the code onto the Pi
 
 Either clone from wherever you push this repo:
 
@@ -87,13 +54,46 @@ or copy it from your computer:
 scp -r ski3000 pi@<pi-address>:~/
 ```
 
+## 3. Pair the board
+
+Run, on the Pi:
+
+```bash
+cd ski3000
+./pair_board.sh
+```
+
+When it asks, open the battery cover under the board and press the red
+**sync** button (the front LED blinks). The script finds the board, pairs,
+trusts and connects it; the LED then stays on. Do it once per board, one
+board at a time: boards that are already connected are left alone. After
+that, the front button is enough to reconnect a board.
+
+Pressing sync makes a board forget its pairing, so syncing a board the Pi
+already knows makes the script forget it on the Pi too and pair it afresh.
+The board is only discoverable for about 20 seconds after pressing sync:
+if the LED stops blinking before staying on, press sync again.
+
+Pairing by hand in `bluetoothctl` often stops at "Enter PIN code": a Wii
+board's PIN is the Pi's Bluetooth address as raw bytes, which can't be
+typed. BlueZ fills it in by itself, but only during a `pair`, and only once
+the board's name, `Nintendo RVL-WBC-01`, has shown up in the scan; pairing
+before that asks for the PIN and fails. The script waits for the name. By
+hand: `remove` the board's address if the Pi knew it before, wait for the
+name, then `pair`, `trust` and `connect` it straight away, since a freshly
+synced board turns itself off after a few seconds if nothing connects to
+it.
+
+To check it works, run `sudo evtest`, pick "Nintendo Wii Remote Balance
+Board" and step on it: `ABS_HAT0X`, `ABS_HAT0Y`, `ABS_HAT1X` and `ABS_HAT1Y`
+should change.
+
 ## 4. Check the board
 
 **Keep the board empty when starting**: the script spends 2 seconds measuring
 each corner and subtracts that offset (tare) from every later reading.
 
 ```bash
-cd ski3000
 python3 balance.py
 ```
 
@@ -278,7 +278,9 @@ keys in [board_input.gd](game/scripts/board_input.gd).
 ## Troubleshooting
 
 - **Board not found**: it fell asleep or disconnected. Press the front button
-  to reconnect; if that does not work, press the red sync button.
+  to reconnect; if that does not work, run `./pair_board.sh` and press the
+  red sync button. Right after a board switches off, the Pi takes about 20
+  seconds to notice, and the front button doesn't reconnect it until then.
 - **One corner reads a few kg when empty**: handled by the tare at startup.
   Large drift usually comes from weak batteries or carpet / an uneven floor.
 - **X or Y go the wrong way**: the board is oriented differently from the
