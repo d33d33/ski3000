@@ -158,10 +158,6 @@ func _physics_process(delta: float) -> void:
 			_outrun(delta)
 
 
-func speed_kmh() -> float:
-	return (vel.length() if state == State.FLIGHT else speed) * 3.6
-
-
 ## This player's line on screen.
 func message() -> String:
 	match state:
@@ -180,7 +176,7 @@ func message() -> String:
 				return feedback + "\nMoins penché !"
 			return feedback + "\nReste comme ça !"
 		State.LANDED:
-			return result()
+			return feedback + "\n" + result()      # how the take-off went, then the distance
 	return ""
 
 

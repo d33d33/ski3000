@@ -103,5 +103,4 @@ func refresh(race: Race) -> void:
 		var title := "Joueur %d" % jump.player
 		if jump.state >= Jump.State.READY:
 			title += "  -  " + Jump.LEVELS[jump.level].name
-		panels[i].text = "%s\n%s\nVitesse %d km/h" \
-				% [title, jump.message(), roundi(jump.speed_kmh())]
+		panels[i].text = "%s\n%s" % [title, jump.message()]
