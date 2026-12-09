@@ -4,7 +4,6 @@ extends Node2D
 const Jump = preload("res://scripts/jump.gd")
 const Pose = Jump.Pose
 
-const SKI := Color(0.85, 0.1, 0.1)
 const SUIT := Color(0.1, 0.25, 0.7)
 const SKIN := Color(0.95, 0.8, 0.65)
 const LEAN_TILT := 0.35        # radians of body tilt at full lean
@@ -44,7 +43,7 @@ func _draw() -> void:
 		ski_rot = -0.15
 	elif pose == Pose.FALLEN:
 		ski_rot = 0.6
-	draw_line(Vector2(-1.0, 0.05).rotated(ski_rot), Vector2(1.4, 0.05).rotated(ski_rot), SKI, 0.12)
+	draw_line(Vector2(-1.0, 0.05).rotated(ski_rot), Vector2(1.4, 0.05).rotated(ski_rot), suit.darkened(0.3), 0.12)
 
 	var tilt := 0.0 if pose == Pose.FALLEN else lean * LEAN_TILT
 	if pose == Pose.SIT or pose == Pose.CHEER:

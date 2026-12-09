@@ -1,7 +1,8 @@
 extends Node3D
-## Chunky, big-headed kid jumper: a round head with a helmet, rainbow goggles
-## pushed up on it, big shiny eyes and freckles; a short body in a puffy
-## jacket in the player's color, mittens, boots and orange skis.
+## Chunky, big-headed kid jumper: a round head with a helmet, goggles pushed
+## up on it, big shiny eyes and freckles; a short body in a puffy jacket,
+## mittens, boots and skis. Everything they wear but the white boots is a
+## shade of the player's color, so each player is easy to spot.
 ## Feet at the origin, facing +x, y up. The winner celebrates: hopping on
 ## their skis, arms pumping overhead, under a fountain of confetti.
 
@@ -12,12 +13,7 @@ const SKIN := Color(0.98, 0.83, 0.7)
 const HAIR := Color(0.95, 0.45, 0.15)
 const FRECKLE := Color(0.88, 0.42, 0.2)
 const EYE := Color(0.04, 0.04, 0.06)
-const TEAL := Color(0.15, 0.55, 0.62)        # ear guards, goggle strap and frame
-const MITTEN := Color(0.33, 0.55, 0.62)
-const PANTS := Color(0.3, 0.72, 0.55)
 const BOOT := Color(0.96, 0.97, 1.0)
-const SKI := Color(1.0, 0.42, 0.1)
-const LENS := [Color(1.0, 0.35, 0.6), Color(1.0, 0.65, 0.25), Color(1.0, 0.95, 0.35), Color(1.0, 0.4, 0.65)]
 
 const BODY_SCALE := 0.72       # a short body under a big head
 const HEAD_R := 0.3            # the head is designed at this size...
@@ -82,17 +78,18 @@ var _confetti: CPUParticles3D
 
 
 func _init(suit := Color(0.2, 0.55, 0.9)) -> void:
-	var helmet := Color.from_hsv(fmod(suit.h + 0.18, 1.0), 0.6, 0.8)
+	var trim := suit.darkened(0.35)          # ear guards, goggle strap and frame
+	var pants := suit.darkened(0.45)
 	for i in 2:
-		_skis.append(_build_ski())
+		_skis.append(_build_ski(suit.darkened(0.15)))
 		_boots.append(_part(_box(Vector3(0.34, 0.18, 0.17)), BOOT))
-		_shins.append(_part(_limb(0.1), PANTS))
-		_thighs.append(_part(_limb(0.115), PANTS))
+		_shins.append(_part(_limb(0.1), pants))
+		_thighs.append(_part(_limb(0.115), pants))
 		_arms.append(_part(_limb(0.09), suit))
-		_mittens.append(_part(_ball(0.085), MITTEN))
+		_mittens.append(_part(_ball(0.085), suit.darkened(0.2)))
 	_torso = _part(_limb(0.2), suit)
 	_stripe = _part(_limb(0.215), suit.lightened(0.55))
-	_head = _build_head(helmet)
+	_head = _build_head(suit, trim)
 	_confetti = _build_confetti()
 	_apply()
 
@@ -171,10 +168,10 @@ func _apply() -> void:
 	_head.rotation = Vector3(0, 0, -0.5 * atan2(up.x, up.y))
 
 
-## Round head, facing +x: skin, helmet tipped back, ear guards, goggles with
-## a rainbow lens on the helmet, eyes with a shine, nose, freckles, a tuft of
+## Round head, facing +x: skin, helmet tipped back, ear guards, goggles on
+## the helmet with a shiny lens, eyes with a shine, nose, freckles, a tuft of
 ## hair under the helmet.
-func _build_head(helmet_color: Color) -> Node3D:
+func _build_head(helmet_color: Color, trim: Color) -> Node3D:
 	var head := Node3D.new()
 	head.scale = Vector3.ONE * HEAD_SCALE
 	add_child(head)
@@ -188,7 +185,7 @@ func _build_head(helmet_color: Color) -> Node3D:
 	helmet.position.y = 0.02
 	helmet.rotation.z = 0.35                  # front rim up, clear of the eyes
 	for side in [-1.0, 1.0]:
-		var guard := _part(_ball(0.11), TEAL, head)
+		var guard := _part(_ball(0.11), trim, head)
 		guard.position = Vector3(-0.02, -0.02, side * HEAD_R)
 		guard.scale = Vector3(1, 1, 0.45)
 
@@ -197,12 +194,12 @@ func _build_head(helmet_color: Color) -> Node3D:
 	strap.outer_radius = HEAD_R + 0.05
 	strap.rings = 24
 	strap.ring_segments = 6
-	_part(strap, TEAL, head).transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0, 0.02, 0))
-	var frame := _part(_box(Vector3(0.05, 0.15, 0.44)), TEAL, head)
+	_part(strap, trim, head).transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0, 0.02, 0))
+	var frame := _part(_box(Vector3(0.05, 0.15, 0.44)), trim, head)
 	frame.transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0.275, 0.21, 0))
 	var lens := _part(_box(Vector3(0.05, 0.12, 0.4)), Color.WHITE, head)
 	lens.transform = Transform3D(Basis(Vector3.BACK, 0.6), Vector3(0.29, 0.22, 0))
-	lens.material_override = _rainbow()
+	lens.material_override = _lens(helmet_color)
 
 	for side in [-1.0, 1.0]:
 		var eye := _part(_ball(0.075), EYE, head)
@@ -261,20 +258,22 @@ func _build_confetti() -> CPUParticles3D:
 	return c
 
 
-## Orange ski with a turned-up tip; its pivot is under the boot.
-func _build_ski() -> Node3D:
+## Ski with a turned-up tip; its pivot is under the boot.
+func _build_ski(color: Color) -> Node3D:
 	var ski := Node3D.new()
 	add_child(ski)
-	_part(_box(Vector3(2.0, 0.04, 0.11)), SKI, ski).position.x = 0.15
-	var tip := _part(_box(Vector3(0.25, 0.04, 0.11)), SKI, ski)
+	_part(_box(Vector3(2.0, 0.04, 0.11)), color, ski).position.x = 0.15
+	var tip := _part(_box(Vector3(0.25, 0.04, 0.11)), color, ski)
 	tip.position = Vector3(1.25, 0.05, 0)
 	tip.rotation.z = 0.45
 	return ski
 
 
-func _rainbow() -> StandardMaterial3D:
+## Goggle lens shading from light to lighter shades of the player's color.
+func _lens(color: Color) -> StandardMaterial3D:
 	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray(LENS)
+	gradient.colors = PackedColorArray([color.lightened(0.75), color.lightened(0.35),
+			color.lightened(0.5), color.lightened(0.8)])
 	gradient.offsets = PackedFloat32Array([0.0, 0.35, 0.65, 1.0])
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient

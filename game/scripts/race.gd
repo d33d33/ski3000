@@ -19,8 +19,8 @@ enum Phase { GATHER, RUN, RESULTS }
 signal run_reset               # everyone back on the start bar; views snap their cameras
 
 const PLAYERS := 4             # one lane each in the 3D view (Hill3D.LANES)
-# Blue, red, green, yellow
-const COLORS := [Color(0.15, 0.35, 0.9), Color(0.9, 0.2, 0.15), Color(0.15, 0.65, 0.3), Color(0.95, 0.75, 0.1)]
+# Blue, red, green, orange: match the stickers on the boards
+const COLORS := [Color(0.15, 0.35, 0.9), Color(0.9, 0.2, 0.15), Color(0.15, 0.65, 0.3), Color(1.0, 0.5, 0.0)]
 const RETRY_S := 1.5           # how long the results show before you can go again
 const START_WAIT_S := 5.0      # after the first player is ready, the others have this long to join
 const RECORD_PATH := "user://record.cfg"

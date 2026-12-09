@@ -176,7 +176,7 @@ then the flight and the slide share the rest. A long flight leaves less hill
 to slide down, so everyone finishes at about the same time (18 to 22 s).
 
 Up to four players race side by side, one board each: player 1 in blue,
-player 2 in red, player 3 in green and player 4 in yellow. Seen from behind,
+player 2 in red, player 3 in green and player 4 in orange. Seen from behind,
 players 1 and 3 are on the left of the ramp and 2 and 4 on the right, like
 their panels and balance gauges on screen (1 and 2 at the top and on the
 outside, 3 and 4 at the bottom and on the inside). The run starts 5 s
