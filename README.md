@@ -145,7 +145,8 @@ English.
    their skis: the green band on the gauge moves up to show where. Holding
    the marker in it makes you glide furthest, and the closer to the dark
    line in its middle, the further still; staying centered or leaning too
-   far costs distance, and landing leaning back is a fall.
+   far costs distance. Touching down outside a zone twice as wide as the
+   green band, back or forward, is a fall, and so is an empty board.
 5. **Slide down to the finish.** After landing everyone races down the rest
    of the hill and stops at the bottom, in front of the crowd. The results
    show once the last jumper has stopped, and the winner celebrates: the
@@ -164,9 +165,9 @@ screen, since the game runs at public events:
 
 | Level | Weight | What changes |
 | --- | --- | --- |
-| Easy | under 22 kg | Twice the balance tolerance, a perfect take-off anywhere in the last 7 m, a gentler stand-up counts as a push, leaning costs less in the air, and falls only when leaning far back. |
+| Easy | under 22 kg | Twice the balance tolerance, a perfect take-off anywhere in the last 7 m, a gentler stand-up counts as a push, leaning costs less in the air, and a wider band means a wider safe landing. |
 | Medium | 22 to 50 kg | The base tuning. |
-| Hard | over 50 kg | Tighter balance, a perfect take-off only in the last 2.5 m, leaning costs more, and falls come sooner. |
+| Hard | over 50 kg | Tighter balance, a perfect take-off only in the last 2.5 m, leaning costs more, and the narrow band means a narrow safe landing. |
 
 A perfect jump flies just as far at every level; the easier ones forgive
 more mistakes. Keyboard players count as 40 kg, so Medium.
@@ -307,10 +308,10 @@ The gameplay constants are at the top of
 [game/scripts/jump.gd](game/scripts/jump.gd). `LEVELS` holds what differs
 between Easy, Medium and Hard: how much lean is tolerated (`dead_zone`), the
 perfect take-off zone (`perfect_m`), push-off sensitivity (`push_ratio`),
-how much balance matters in the air (`sink`) and when a landing is a fall
-(`crash`); `EASY_BELOW_KG` and `HARD_ABOVE_KG` set the weights. The rest is
+and how much balance matters in the air (`sink`); `EASY_BELOW_KG` and `HARD_ABOVE_KG` set the weights. The rest is
 shared: the take-off window, how far forward to lean in the air
-(`FLIGHT_LEAN`), and the flight: `POP_SPEED` for how high a good push sends
+(`FLIGHT_LEAN`), how far from it a landing is a fall (`CRASH_BANDS`, in
+green band half-widths), and the flight: `POP_SPEED` for how high a good push sends
 you, `GLIDE_GRAVITY` for how long you glide, `CENTRE_GLIDE` and
 `CENTRE_DRAG` for how much staying in the middle of the green band adds
 (up to about 19 m), and the slide down:

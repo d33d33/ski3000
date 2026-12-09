@@ -29,13 +29,12 @@ const COUNTDOWN_S := 3.0
 #   perfect_m   a push in the last metres before the lip is perfect
 #   push_ratio  load / body weight that counts as a push-off
 #   sink        the glide sinks this much faster at full lean
-#   crash       landing this far off the target lean is a fall
 const EASY_BELOW_KG := 22.0
 const HARD_ABOVE_KG := 50.0
 const LEVELS := {
-	Level.EASY: {name = "Facile", dead_zone = 0.3, perfect_m = 7.0, push_ratio = 1.15, sink = 2.5, crash = 1.0},
-	Level.MEDIUM: {name = "Moyen", dead_zone = 0.15, perfect_m = 4.0, push_ratio = 1.25, sink = 5.0, crash = 0.7},
-	Level.HARD: {name = "Difficile", dead_zone = 0.1, perfect_m = 2.5, push_ratio = 1.25, sink = 6.5, crash = 0.55},
+	Level.EASY: {name = "Facile", dead_zone = 0.3, perfect_m = 7.0, push_ratio = 1.15, sink = 2.5},
+	Level.MEDIUM: {name = "Moyen", dead_zone = 0.15, perfect_m = 4.0, push_ratio = 1.25, sink = 5.0},
+	Level.HARD: {name = "Difficile", dead_zone = 0.1, perfect_m = 2.5, push_ratio = 1.25, sink = 6.5},
 }
 
 # In-run
@@ -56,6 +55,9 @@ const GLIDE_GRAVITY := 0.8     # m/s² pulling you back down while gliding
 const LATE_SINK := 1.5         # the glide sinks this much faster after a bad push
 const GLIDE_BOOST := 4.0       # m/s added to the glide by a perfect push
 const FLIGHT_LEAN := 0.5       # in the air the target is this far forward, on the toes
+# Touching down further than this many green bands' half-widths from the
+# target lean is a fall, leaning back or forward; so is an empty board.
+const CRASH_BANDS := 2.0
 # Inside the green band, staying near its exact middle still pays: the
 # glide sinks this much slower in its middle than at its edge (and outside
 # the band). The boards are noisy and nobody stays dead centre, so the best
@@ -303,7 +305,8 @@ func _flight(delta: float) -> void:
 func _land() -> void:
 	pos = Vector2(fly_x, hill.landing_y(fly_x))
 	distance = hill.landing_distance(fly_x)
-	fell = absf(lean - target_lean()) > LEVELS[level].crash   # leaning back on landing
+	fell = BoardInput.total(player) < STEP_ON_KG \
+			or absf(lean - target_lean()) > CRASH_BANDS * dead_zone()
 	print("Player %d: %s %.1f m%s" % [player, feedback, distance, " (fell)" if fell else ""])
 	pose = Pose.FALLEN if fell else Pose.STAND
 	_enter(State.LANDED)
