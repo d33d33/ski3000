@@ -187,7 +187,7 @@ keys (the lean drifts on its own, so keep correcting it):
 | 3 | T / G | Y |
 | 4 | I / K | O |
 
-After a run, step off the boards to go again, or press Enter.
+After a run, step off the boards to go again, or press Enter. Escape quits.
 
 ### Develop on your computer
 
@@ -225,23 +225,57 @@ Settings > Application > Run** before exporting.
 
 ### Run it on the Pi
 
-The game needs a desktop session (Wayland or X11). Raspberry Pi OS with
-desktop works; on Raspberry Pi OS Lite, install a desktop or a kiosk
-compositor such as `cage` first. A Pi 4 or 5 is recommended.
+The game needs a graphical session (X11 or Wayland). A Pi 4 or 5 is
+recommended.
 
 1. In Godot, open **Editor > Manage Export Templates** and download the
    templates for 4.7.2 (once).
 2. **Project > Export**, select the **Raspberry Pi** preset (Linux, arm64),
    and click **Export Project**. It writes `build/ski3000.arm64`.
 3. Copy the repo with the `build/` folder to the Pi.
-4. With the board connected and **empty**, run:
+
+**On Raspberry Pi OS with desktop**, with the boards empty, run from a
+terminal on the desktop:
 
 ```bash
 ./play.sh
 ```
 
-`play.sh` starts the bridge (which tares each board), runs the game, and
-stops the bridge when the game exits.
+`play.sh` starts the bridge (which tares each board) and runs the game.
+When the game exits, it stops the bridge and switches the boards off.
+
+**On Raspberry Pi OS Lite**, the game can run as the only thing on screen,
+with no desktop. Install Xorg once:
+
+```bash
+sudo apt install xorg
+```
+
+On a Pi 5, also tell Xorg which graphics device drives the screen: the Pi
+5 has two, and without this `startx` stops with "Cannot run in framebuffer
+mode". Create `/etc/X11/xorg.conf.d/99-vc4.conf` with:
+
+```
+Section "OutputClass"
+    Identifier "vc4"
+    MatchDriver "vc4"
+    Driver "modesetting"
+    Option "PrimaryGPU" "true"
+EndSection
+```
+
+Then, logged in on the Pi's own screen and keyboard (not over SSH), with
+the boards empty:
+
+```bash
+./kiosk.sh
+```
+
+`kiosk.sh` starts X with no mouse pointer, switches the screen to
+1920x1080 (a 4K screen is more than the Pi can draw smoothly), keeps it
+from blanking and runs `play.sh` full screen. Escape quits the game, which
+ends the session. For another resolution, set `KIOSK_MODE`, e.g.
+`KIOSK_MODE=1280x720 ./kiosk.sh`.
 
 ### Tuning
 

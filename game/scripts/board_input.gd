@@ -52,6 +52,9 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	if event.keycode == KEY_ESCAPE:
+		get_tree().quit()           # the only way out when run full screen
+		return
 	for player in KEYS:
 		var keys: Array = KEYS[player]
 		if event.keycode in keys:
