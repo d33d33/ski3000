@@ -42,6 +42,7 @@ const LEVELS := {
 const FRICTION := 0.03
 const INRUN_DRAG := 0.003      # air drag per metre, crouched and centered
 const WOBBLE_DRAG := 0.004     # extra drag at full lean
+const CENTRE_DRAG := 0.0005    # less drag in the green band's middle, none at its edge
 const STAND_DRAG := 0.004      # extra drag after standing up too early
 const PUSH_WINDOW_M := 10.0    # a push in the last metres before the lip counts
 const PUSH_REARM := 1.1        # load / body weight to drop under before the next push
@@ -55,6 +56,12 @@ const GLIDE_GRAVITY := 0.8     # m/s² pulling you back down while gliding
 const LATE_SINK := 1.5         # the glide sinks this much faster after a bad push
 const GLIDE_BOOST := 4.0       # m/s added to the glide by a perfect push
 const FLIGHT_LEAN := 0.5       # in the air the target is this far forward, on the toes
+# Inside the green band, staying near its exact middle still pays: the
+# glide sinks this much slower in its middle than at its edge (and outside
+# the band). The boards are noisy and nobody stays dead centre, so the best
+# jumps spread out instead of all landing at the same distance, and the
+# day's record keeps moving.
+const CENTRE_GLIDE := 0.08
 
 # After landing everyone slides all the way down to the finish, fast (arcade:
 # extra gravity), and stops on the flat. With ~6.5 s on the in-run and an
@@ -225,7 +232,7 @@ func _reset_run() -> void:
 
 func _inrun(delta: float, total: float) -> void:
 	var a := hill.inrun_angle(s)
-	var drag := INRUN_DRAG + WOBBLE_DRAG * _wobble(lean)
+	var drag := INRUN_DRAG - CENTRE_DRAG * _centred(lean) + WOBBLE_DRAG * _wobble(lean)
 	if pushed_early:
 		drag += STAND_DRAG
 	speed += (G * sin(a) - FRICTION * G * cos(a) - drag * speed * speed) * delta
@@ -282,7 +289,8 @@ func _flight(delta: float) -> void:
 	var gravity := POP_GRAVITY
 	if climb <= 0.0:
 		gravity = GLIDE_GRAVITY * (1.0 + LEVELS[level].sink * _wobble(lean)) \
-				* (1.0 + LATE_SINK * (1.0 - quality))
+				* (1.0 + LATE_SINK * (1.0 - quality)) \
+				* (1.0 - CENTRE_GLIDE * _centred(lean))
 	climb -= gravity * delta
 	height += climb * delta
 	var a := hill.landing_angle(fly_x)
@@ -344,6 +352,12 @@ static func level_for(kg: float) -> Level:
 	if kg > HARD_ABOVE_KG:
 		return Level.HARD
 	return Level.MEDIUM
+
+
+## How close to the middle of the green band a lean is, from 1 (dead
+## centre) to 0 (its edge, and beyond).
+func _centred(l: float) -> float:
+	return maxf(1.0 - absf(l - target_lean()) / dead_zone(), 0.0)
 
 
 ## How far off the target a lean is, from 0 (inside the dead zone) to 1.

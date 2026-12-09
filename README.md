@@ -141,8 +141,9 @@ English.
    too early or too late and you still fly, just not as far.
 4. **Lean forward in the air**, onto your toes, like a real ski jumper over
    their skis: the green band on the gauge moves up to show where. Holding
-   the marker in it makes you glide furthest; staying centered or leaning
-   too far costs distance, and landing leaning back is a fall.
+   the marker in it makes you glide furthest, and the closer to the dark
+   line in its middle, the further still; staying centered or leaning too
+   far costs distance, and landing leaning back is a fall.
 5. **Slide down to the finish.** After landing everyone races down the rest
    of the hill and stops at the bottom, in front of the crowd. The results
    show once the last jumper has stopped, and the winner celebrates: the
@@ -151,8 +152,9 @@ English.
 6. **Step off the board** to jump again.
 
 The flight is arcade, tuned for kids rather than for physics: an average
-jump goes about 170 m, a perfect one past the gold line at 340 m. The red
-line at 240 m is the K-point.
+jump goes about 170 m, and a perfect one past the gold line at 340 m: about
+342 m with the marker at the edge of the green band, up to about 360 m held
+dead centre. The red line at 240 m is the K-point.
 
 The weigh-in also sets each player's difficulty, shown next to their name
 (as Facile, Moyen and Difficile):
@@ -187,8 +189,9 @@ that day, since players change all day long. Beating it shows "Nouveau
 record !". It is saved in `record.cfg`, in the game's data folder (on the
 Pi, `~/.local/share/godot/app_userdata/Ski 3000/`), so restarting the game
 keeps it; it starts again from zero the next day. Delete that file to clear
-it sooner. A perfect jump flies the farthest, so after one the record can
-only be equalled.
+it sooner. Even a perfect jump can be beaten by one held closer to the
+middle of the green band, and nobody stays dead centre on a real board, so
+the record keeps creeping up during the day.
 
 The keyboard is for test runs without a board: a player joins by pressing
 one of their keys (the lean drifts on its own, so keep correcting it). The
@@ -301,7 +304,9 @@ how much balance matters in the air (`sink`) and when a landing is a fall
 (`crash`); `EASY_BELOW_KG` and `HARD_ABOVE_KG` set the weights. The rest is
 shared: the take-off window, how far forward to lean in the air
 (`FLIGHT_LEAN`), and the flight: `POP_SPEED` for how high a good push sends
-you, `GLIDE_GRAVITY` for how long you glide, and the slide down:
+you, `GLIDE_GRAVITY` for how long you glide, `CENTRE_GLIDE` and
+`CENTRE_DRAG` for how much staying in the middle of the green band adds
+(up to about 19 m), and the slide down:
 `SLIDE_BOOST` and `SLIDE_DRAG` for how fast, `FINISH_X` for where it stops.
 The hill's size and the K-point / gold line are in
 [game/scripts/hill_profile.gd](game/scripts/hill_profile.gd).
