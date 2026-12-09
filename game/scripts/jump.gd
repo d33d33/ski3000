@@ -168,8 +168,7 @@ func message() -> String:
 		State.WAITING:
 			return "Monte sur ta board !"
 		State.WEIGHING:
-			var kg: float = BoardInput.total(player)
-			return "Ne bouge plus... %d kg (%s)" % [roundi(kg), LEVELS[level_for(kg)].name]
+			return "Ne bouge plus..."      # never the weight: it's a public event
 		State.READY, State.COUNTDOWN:
 			return "Prêt !"
 		State.INRUN:

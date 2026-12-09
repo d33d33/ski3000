@@ -157,7 +157,8 @@ jump goes about 170 m, and a perfect one past the gold line at 340 m: about
 dead centre. The red line at 240 m is the K-point.
 
 The weigh-in also sets each player's difficulty, shown next to their name
-(as Facile, Moyen and Difficile):
+(as Facile, Moyen and Difficile). The weight itself is never shown on
+screen, since the game runs at public events:
 
 | Level | Weight | What changes |
 | --- | --- | --- |
