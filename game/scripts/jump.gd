@@ -15,6 +15,8 @@ enum State { WAITING, WEIGHING, READY, COUNTDOWN, INRUN, FLIGHT, LANDED }
 enum Pose { CROUCH, STAND, FLY, FALLEN, SIT, CHEER, CELEBRATE }
 enum Level { EASY, MEDIUM, HARD }
 
+signal landed                  # the race decides whether it is the day's record
+
 const G := 9.81
 
 const STEP_ON_KG := 10.0       # more than this on the board = someone is on it
@@ -31,9 +33,9 @@ const COUNTDOWN_S := 3.0
 const EASY_BELOW_KG := 22.0
 const HARD_ABOVE_KG := 50.0
 const LEVELS := {
-	Level.EASY: {name = "Easy", dead_zone = 0.3, perfect_m = 7.0, push_ratio = 1.15, sink = 2.5, crash = 1.0},
-	Level.MEDIUM: {name = "Medium", dead_zone = 0.15, perfect_m = 4.0, push_ratio = 1.25, sink = 5.0, crash = 0.7},
-	Level.HARD: {name = "Hard", dead_zone = 0.1, perfect_m = 2.5, push_ratio = 1.25, sink = 6.5, crash = 0.55},
+	Level.EASY: {name = "Facile", dead_zone = 0.3, perfect_m = 7.0, push_ratio = 1.15, sink = 2.5, crash = 1.0},
+	Level.MEDIUM: {name = "Moyen", dead_zone = 0.15, perfect_m = 4.0, push_ratio = 1.25, sink = 5.0, crash = 0.7},
+	Level.HARD: {name = "Difficile", dead_zone = 0.1, perfect_m = 2.5, push_ratio = 1.25, sink = 6.5, crash = 0.55},
 }
 
 # In-run
@@ -90,8 +92,7 @@ var pushed_early := false
 var push_armed := false
 var distance := 0.0
 var fell := false
-var record := false
-var best := 0.0
+var record := false            # the day's record (set by the race)
 
 
 func _ready() -> void:
@@ -158,32 +159,37 @@ func speed_kmh() -> float:
 func message() -> String:
 	match state:
 		State.WAITING:
-			return "Step on your board!"
+			return "Monte sur ta board !"
 		State.WEIGHING:
 			var kg: float = BoardInput.total(player)
-			return "Hold still... %d kg (%s)" % [roundi(kg), LEVELS[level_for(kg)].name]
+			return "Ne bouge plus... %d kg (%s)" % [roundi(kg), LEVELS[level_for(kg)].name]
 		State.READY, State.COUNTDOWN:
-			return "Ready!"
+			return "Prêt !"
 		State.INRUN:
-			return "Too early!" if pushed_early else "Stand up at the lip!"
+			return "Trop tôt !" if pushed_early else "Saute au bout du tremplin !"
 		State.FLIGHT:
 			if lean < FLIGHT_LEAN - dead_zone():
-				return feedback + "\nLean forward!"
+				return feedback + "\nPenche-toi en avant !"
 			if lean > FLIGHT_LEAN + dead_zone():
-				return feedback + "\nNot so far!"
-			return feedback + "\nHold it!"
+				return feedback + "\nMoins penché !"
+			return feedback + "\nReste comme ça !"
 		State.LANDED:
 			return result()
 	return ""
 
 
 func result() -> String:
-	var text := "%.1f m" % distance
+	var text := metres(distance)
 	if fell:
-		text += "  Fell!"
+		text += "  Chute !"
 	elif record:
-		text += "  New record!"
+		text += "  Nouveau record !"
 	return text
+
+
+## A distance written the French way: 245,3 m.
+static func metres(d: float) -> String:
+	return ("%.1f m" % d).replace(".", ",")
 
 
 func _enter(new_state: State) -> void:
@@ -210,6 +216,7 @@ func _reset_run() -> void:
 	quality = 0.0
 	pushed = false
 	pushed_early = false
+	record = false
 	pose = Pose.SIT                # on the start bar
 	pos = hill.inrun_point(0.0)
 	angle = hill.inrun_angle(0.0)
@@ -238,9 +245,9 @@ func _inrun(delta: float, total: float) -> void:
 	if to_lip <= 0.0:
 		s = hill.inrun_length
 		if pushed:
-			_take_off(quality, "Perfect take-off!" if quality == 1.0 else "Good take-off")
+			_take_off(quality, "Envol parfait !" if quality == 1.0 else "Bel envol")
 		else:
-			_take_off(0.0, "Too early!" if pushed_early else "Too late!")
+			_take_off(0.0, "Trop tôt !" if pushed_early else "Trop tard !")
 		return
 
 	pos = hill.inrun_point(s)
@@ -294,12 +301,10 @@ func _land() -> void:
 	pos = Vector2(fly_x, hill.landing_y(fly_x))
 	distance = hill.landing_distance(fly_x)
 	fell = absf(lean - target_lean()) > LEVELS[level].crash   # leaning back on landing
-	record = not fell and distance > best
-	if record:
-		best = distance
 	print("Player %d: %s %.1f m%s" % [player, feedback, distance, " (fell)" if fell else ""])
 	pose = Pose.FALLEN if fell else Pose.STAND
 	_enter(State.LANDED)
+	landed.emit()
 
 
 ## Down to the bottom of the hill, then braking on the flat to stop at the

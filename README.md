@@ -126,6 +126,9 @@ nobody on the board.
 
 ### How to play
 
+Everything on screen is in French, for the players; this README stays in
+English.
+
 1. **Step on the board** and hold still while it weighs you. Your jumper waits
    on the start bar and cheers when you step on; once you are weighed the
    camera turns round them and cuts to the view down the in-run.
@@ -151,7 +154,8 @@ The flight is arcade, tuned for kids rather than for physics: an average
 jump goes about 170 m, a perfect one past the gold line at 340 m. The red
 line at 240 m is the K-point.
 
-The weigh-in also sets each player's difficulty, shown next to their name:
+The weigh-in also sets each player's difficulty, shown next to their name
+(as Facile, Moyen and Difficile):
 
 | Level | Weight | What changes |
 | --- | --- | --- |
@@ -177,8 +181,18 @@ spread out; once the last jumper has landed it follows the winner down to
 the finish. The longest jump without a fall wins; equal jumps share the
 win.
 
-A player without a board can join on the keyboard by pressing one of their
-keys (the lean drifts on its own, so keep correcting it):
+The longest jump of the day without a fall is the **record of the day**,
+shown at the bottom of the screen ("Record") for everyone who plays
+that day, since players change all day long. Beating it shows "Nouveau
+record !". It is saved in `record.cfg`, in the game's data folder (on the
+Pi, `~/.local/share/godot/app_userdata/Ski 3000/`), so restarting the game
+keeps it; it starts again from zero the next day. Delete that file to clear
+it sooner. A perfect jump flies the farthest, so after one the record can
+only be equalled.
+
+The keyboard is for test runs without a board: a player joins by pressing
+one of their keys (the lean drifts on its own, so keep correcting it). The
+keys aren't shown on screen, and keyboard runs don't count for the record.
 
 | Player | Balance | Push off |
 | --- | --- | --- |

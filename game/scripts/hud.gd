@@ -3,13 +3,15 @@ extends CanvasLayer
 ## race's message in the middle, and for each player a panel and a gauge on
 ## their side of the screen. Players 1 and 3 are on the left, 2 and 4 on the
 ## right, like their lanes; 1 and 2 have the top panels and outer gauges,
-## 3 and 4 the bottom panels and inner gauges.
+## 3 and 4 the bottom panels and inner gauges. The day's record sits at the
+## bottom, between the panels.
 
 const Jump = preload("res://scripts/jump.gd")
 const Race = preload("res://scripts/race.gd")
 const BalanceMeter = preload("res://scripts/balance_meter.gd")
 
 var message: Label
+var record: Label
 var panels: Array[Label] = []
 var meters: Array[BalanceMeter] = []
 
@@ -23,6 +25,19 @@ func _ready() -> void:
 	message.add_theme_constant_override("outline_size", 10)
 	message.add_theme_color_override("font_outline_color", Color.BLACK)
 	add_child(message)
+
+	record = Label.new()
+	record.anchor_top = 1.0
+	record.anchor_bottom = 1.0
+	record.anchor_right = 1.0
+	record.offset_top = -64
+	record.offset_bottom = -20
+	record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	record.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	record.add_theme_font_size_override("font_size", 28)
+	record.add_theme_constant_override("outline_size", 8)
+	record.add_theme_color_override("font_outline_color", Color.BLACK)
+	add_child(record)
 
 	for i in Race.PLAYERS:
 		var right := i % 2 == 1
@@ -72,6 +87,8 @@ func _ready() -> void:
 
 func refresh(race: Race) -> void:
 	message.text = race.message()
+	var best := race.day_record()
+	record.text = "Record : " + Jump.metres(best) if best > 0.0 else ""
 	for i in race.jumps.size():
 		var jump := race.jumps[i]
 		var playing := jump.is_present() or jump.is_racing()
@@ -81,13 +98,10 @@ func refresh(race: Race) -> void:
 		meters[i].dead_zone = jump.dead_zone()
 		meters[i].queue_redraw()
 		if not playing:
-			panels[i].text = "Player %d\nStep on board %d to play,\nor keyboard: %s" \
-					% [jump.player, jump.player, BoardInput.KEY_HINTS[jump.player]]
+			panels[i].text = "Joueur %d\nBoard non connectée" % jump.player
 			continue
-		var source: String = "Balance Board" if BoardInput.has_board(jump.player) \
-				else "Keyboard: " + BoardInput.KEY_HINTS[jump.player]
-		var title := "Player %d" % jump.player
+		var title := "Joueur %d" % jump.player
 		if jump.state >= Jump.State.READY:
 			title += "  -  " + Jump.LEVELS[jump.level].name
-		panels[i].text = "%s\n%s\nSpeed %d km/h   Best %.1f m\n%s" \
-				% [title, jump.message(), roundi(jump.speed_kmh()), jump.best, source]
+		panels[i].text = "%s\n%s\nVitesse %d km/h" \
+				% [title, jump.message(), roundi(jump.speed_kmh())]

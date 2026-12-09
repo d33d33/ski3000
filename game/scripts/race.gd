@@ -4,6 +4,10 @@ extends Node
 ## once they are all ready, their countdowns start together. When everyone
 ## has slid down to the finish the results show, and stepping off the
 ## boards (or Enter) starts the next run.
+##
+## The longest jump of the day without a fall is the record, shared by
+## everyone who plays that day and saved so a restart keeps it. Only jumps
+## on a board count: the keyboard is for test runs.
 
 const HillProfile = preload("res://scripts/hill_profile.gd")
 const Jump = preload("res://scripts/jump.gd")
@@ -16,11 +20,14 @@ const PLAYERS := 4             # one lane each in the 3D view (Hill3D.LANES)
 # Blue, red, green, yellow
 const COLORS := [Color(0.15, 0.35, 0.9), Color(0.9, 0.2, 0.15), Color(0.15, 0.65, 0.3), Color(0.95, 0.75, 0.1)]
 const RETRY_S := 1.5           # how long the results show before you can go again
+const RECORD_PATH := "user://record.cfg"
 
 var hill := HillProfile.new()
 var jumps: Array[Jump] = []
 var phase := Phase.GATHER
 var phase_time := 0.0
+var _record := 0.0
+var _record_date := ""         # the day _record was set, YYYY-MM-DD
 
 
 func _ready() -> void:
@@ -28,8 +35,42 @@ func _ready() -> void:
 		var jump := Jump.new()
 		jump.player = i + 1
 		jump.hill = hill
+		jump.landed.connect(_on_landed.bind(jump))
 		jumps.append(jump)
 		add_child(jump)
+	var file := ConfigFile.new()
+	if file.load(RECORD_PATH) == OK:
+		_record = file.get_value("record", "distance", 0.0)
+		_record_date = file.get_value("record", "date", "")
+
+
+## The longest jump today without a fall, 0 before the first one.
+func day_record() -> float:
+	return _record if _record_date == _today() else 0.0
+
+
+static func _today() -> String:
+	return Time.get_date_string_from_system()
+
+
+func _on_landed(jump: Jump) -> void:
+	if jump.fell or not BoardInput.has_board(jump.player):
+		return
+	if absf(jump.distance - day_record()) < 0.05:
+		# Equals the record: shares it if it was set in this very run.
+		jump.record = jumps.any(func(j): return j.record)
+		return
+	if jump.distance < day_record():
+		return
+	for other in jumps:
+		other.record = false       # beaten in the same run: only the best one shows
+	jump.record = true
+	_record = jump.distance
+	_record_date = _today()
+	var file := ConfigFile.new()
+	file.set_value("record", "distance", _record)
+	file.set_value("record", "date", _record_date)
+	file.save(RECORD_PATH)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -111,19 +152,25 @@ func message() -> String:
 	match phase:
 		Phase.GATHER:
 			if present_jumps().size() > 1:
-				return "Step on your boards!"
-			return "Step on the board"
+				return "Montez sur vos boards !"
+			return "Monte sur la board !"
 		Phase.RUN:
+			var several := racers().size() > 1
 			for jump: Jump in racers():
 				if jump.state == Jump.State.COUNTDOWN:
-					return "Crouch and stay centered\n%d" % ceili(Jump.COUNTDOWN_S - jump.state_time)
+					var text := "Accroupissez-vous et restez au centre" if several \
+							else "Accroupis-toi et reste au centre"
+					return "%s\n%d" % [text, ceili(Jump.COUNTDOWN_S - jump.state_time)]
 		Phase.RESULTS:
 			var everyone := racers()
 			var text: String = everyone[0].result() if everyone.size() == 1 \
 					else _winners_text()
-			if phase_time > RETRY_S:
-				var boards := everyone.any(func(j): return BoardInput.has_board(j.player))
-				text += "\nStep off to jump again" if boards else "\nPress Enter to jump again"
+			if everyone.size() > 1 and winner().record:
+				text += "  Nouveau record !"
+			var boards := everyone.filter(func(j): return BoardInput.has_board(j.player))
+			if phase_time > RETRY_S and not boards.is_empty():
+				text += "\nDescendez des boards pour rejouer" if boards.size() > 1 \
+						else "\nDescends de la board pour rejouer"
 			return text
 	return ""
 
@@ -131,10 +178,10 @@ func message() -> String:
 func _winners_text() -> String:
 	var names := winners().map(func(j): return str(j.player))
 	if names.size() == 1:
-		return "Player %s wins!" % names[0]
+		return "Le joueur %s gagne !" % names[0]
 	if names.size() == racers().size():
-		return "It's a tie!"
-	return "Players %s and %s win!" % [", ".join(names.slice(0, -1)), names[-1]]
+		return "Égalité !"
+	return "Les joueurs %s et %s gagnent !" % [", ".join(names.slice(0, -1)), names[-1]]
 
 
 ## The winners hop and cheer at the finish (nobody does if they all fell).

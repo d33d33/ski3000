@@ -1,8 +1,9 @@
 extends Node
 ## Balance Board input for every player, received from balance_bridge.py
-## over UDP. A player without a board can play on the keyboard instead: the
-## first press of one of their keys joins them (their lean drifts on its
-## own, so they keep correcting it).
+## over UDP. For test runs without a board, a player can play on the
+## keyboard instead: the first press of one of their keys joins them (their
+## lean drifts on its own, so they keep correcting it). The keys aren't shown
+## on screen.
 
 const PORT := 4242
 const TIMEOUT_MS := 500        # no packet for this long = board gone
@@ -17,12 +18,6 @@ const KEYS := {
 	2: [KEY_W, KEY_S, KEY_E],
 	3: [KEY_T, KEY_G, KEY_Y],
 	4: [KEY_I, KEY_K, KEY_O],
-}
-const KEY_HINTS := {
-	1: "Up/Down to balance, Space to push off",
-	2: "W/S to balance, E to push off",
-	3: "T/G to balance, Y to push off",
-	4: "I/K to balance, O to push off",
 }
 
 var _udp := PacketPeerUDP.new()
