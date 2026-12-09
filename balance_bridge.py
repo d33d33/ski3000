@@ -55,7 +55,12 @@ def scan(boards, max_players):
     for path in sorted(list_devices(), key=event_number):
         if path in open_paths:
             continue
-        dev = InputDevice(path)
+        # A device can vanish at any moment (a board connecting or switching
+        # off): skip it, the next scan sees what is there by then.
+        try:
+            dev = InputDevice(path)
+        except OSError:
+            continue
         if "Balance Board" not in dev.name:
             dev.close()
             continue
@@ -65,7 +70,13 @@ def scan(boards, max_players):
             return
         player = min(free)
         print(f"Player {player}: board found on {path}, taring - keep it empty...")
-        boards[dev.fd] = Board(dev, player)
+        try:
+            board = Board(dev, player)
+        except OSError:
+            print(f"Player {player}: board gone before it was tared")
+            dev.close()
+            continue
+        boards[dev.fd] = board
         print(f"Player {player}: ready")
 
 

@@ -11,7 +11,21 @@ boards_off() {
 	done
 }
 
-python3 balance_bridge.py &
+# Without the bridge the game sees no boards at all, so if it ever stops,
+# start it again. Told to stop, the loop stops the bridge it is running and
+# starts no other.
+(
+	trap 'kill $child 2>/dev/null; exit 0' TERM
+	while :; do
+		python3 balance_bridge.py &
+		child=$!
+		wait $child
+		echo "The bridge stopped; restarting it."
+		sleep 1 &
+		child=$!
+		wait $child
+	done
+) &
 BRIDGE=$!
 trap 'kill $BRIDGE 2>/dev/null; wait $BRIDGE 2>/dev/null; boards_off' EXIT
 ./build/ski3000.arm64 "$@"
