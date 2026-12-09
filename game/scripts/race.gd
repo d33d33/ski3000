@@ -1,9 +1,11 @@
 extends Node
-## The race: one jump per player, side by side on the same ramp. Everyone
-## present (on a board, or joined on the keyboard) steps on and is weighed;
-## once they are all ready, their countdowns start together. When everyone
-## has slid down to the finish the results show, and stepping off the
-## boards (or Enter) starts the next run.
+## The race: one jump per player, side by side on the same ramp. Players
+## step on their board and are weighed. Once the first one is ready, the
+## others have START_WAIT_S to join, then everyone ready starts together
+## (straight away if every connected board has a ready player). A board
+## left empty sits the run out. When everyone has slid down to the finish
+## the results show, and stepping off the boards (or Enter) starts the next
+## run.
 ##
 ## The longest jump of the day without a fall is the record, shared by
 ## everyone who plays that day and saved so a restart keeps it. Only jumps
@@ -20,12 +22,14 @@ const PLAYERS := 4             # one lane each in the 3D view (Hill3D.LANES)
 # Blue, red, green, yellow
 const COLORS := [Color(0.15, 0.35, 0.9), Color(0.9, 0.2, 0.15), Color(0.15, 0.65, 0.3), Color(0.95, 0.75, 0.1)]
 const RETRY_S := 1.5           # how long the results show before you can go again
+const START_WAIT_S := 5.0      # after the first player is ready, the others have this long to join
 const RECORD_PATH := "user://record.cfg"
 
 var hill := HillProfile.new()
 var jumps: Array[Jump] = []
 var phase := Phase.GATHER
 var phase_time := 0.0
+var start_in := -1.0           # seconds until the start, -1 until someone is ready
 var _record := 0.0
 var _record_date := ""         # the day _record was set, YYYY-MM-DD
 
@@ -85,10 +89,18 @@ func _physics_process(delta: float) -> void:
 	match phase:
 		Phase.GATHER:
 			var present := present_jumps()
-			if not present.is_empty() and present.all(func(j): return j.state == Jump.State.READY):
-				for jump in present:
-					jump.start()
-				_set_phase(Phase.RUN)
+			var ready := present.filter(func(j): return j.state == Jump.State.READY)
+			if ready.is_empty():
+				start_in = -1.0
+			else:
+				if start_in < 0.0:
+					start_in = START_WAIT_S
+				start_in = maxf(start_in - delta, 0.0)
+				var weighing := present.any(func(j): return j.state == Jump.State.WEIGHING)
+				if ready.size() == present.size() or (start_in == 0.0 and not weighing):
+					for jump in ready:
+						jump.start()
+					_set_phase(Phase.RUN)
 		Phase.RUN:
 			if racers().all(func(j): return j.is_finished()):
 				_set_phase(Phase.RESULTS)
@@ -96,6 +108,11 @@ func _physics_process(delta: float) -> void:
 		Phase.RESULTS:
 			if phase_time > RETRY_S and _boards_empty():
 				_reset()
+
+
+## On screen: everyone present while gathering, then only the racers.
+func is_shown(jump: Jump) -> bool:
+	return jump.is_racing() or (phase == Phase.GATHER and jump.is_present())
 
 
 func present_jumps() -> Array:
@@ -151,6 +168,11 @@ func winners() -> Array:
 func message() -> String:
 	match phase:
 		Phase.GATHER:
+			if start_in >= 0.0:
+				var text := "Départ dans %d" % maxi(ceili(start_in), 1)   # holds at 1 for a late weigh-in
+				if present_jumps().any(func(j): return j.state == Jump.State.WAITING):
+					text += "\nMontez vite sur les boards libres !"
+				return text
 			if present_jumps().size() > 1:
 				return "Montez sur vos boards !"
 			return "Monte sur la board !"
@@ -194,6 +216,7 @@ func _celebrate() -> void:
 func _set_phase(new_phase: Phase) -> void:
 	phase = new_phase
 	phase_time = 0.0
+	start_in = -1.0
 
 
 func _reset() -> void:

@@ -91,14 +91,17 @@ func refresh(race: Race) -> void:
 	record.text = "Record : " + Jump.metres(best) if best > 0.0 else ""
 	for i in race.jumps.size():
 		var jump := race.jumps[i]
-		var playing := jump.is_present() or jump.is_racing()
+		var playing := race.is_shown(jump)
 		meters[i].visible = playing
 		meters[i].lean = jump.lean
 		meters[i].target = jump.target_lean()
 		meters[i].dead_zone = jump.dead_zone()
 		meters[i].queue_redraw()
-		if not playing:
+		if not jump.is_present() and not jump.is_racing():
 			panels[i].text = "Joueur %d\nBoard non connectée" % jump.player
+			continue
+		if not playing:
+			panels[i].text = "Joueur %d\nAttends le prochain départ" % jump.player
 			continue
 		var title := "Joueur %d" % jump.player
 		if jump.state >= Jump.State.READY:

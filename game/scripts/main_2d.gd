@@ -39,7 +39,7 @@ func _process(_delta: float) -> void:
 	for i in jumpers.size():
 		var jump := race.jumps[i]
 		var jumper := jumpers[i]
-		jumper.visible = jump.is_present() or jump.is_racing()
+		jumper.visible = race.is_shown(jump)
 		jumper.position = jump.pos
 		jumper.rotation = jump.angle
 		jumper.pose = jump.pose

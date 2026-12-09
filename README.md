@@ -130,8 +130,10 @@ Everything on screen is in French, for the players; this README stays in
 English.
 
 1. **Step on the board** and hold still while it weighs you. Your jumper waits
-   on the start bar and cheers when you step on; once you are weighed the
-   camera turns round them and cuts to the view down the in-run.
+   on the start bar and cheers when you step on. Once the first player is
+   weighed, a 5 s countdown ("Départ dans 5") gives the others time to step
+   on; then the camera turns round the jumpers and cuts to the view down
+   the in-run.
 2. **Crouch** during the countdown and **keep your balance centered** (the
    marker inside the green band on the right) all the way down the in-run.
    Leaning forward or back slows you down.
@@ -177,8 +179,12 @@ Up to four players race side by side, one board each: player 1 in blue,
 player 2 in red, player 3 in green and player 4 in yellow. Seen from behind,
 players 1 and 3 are on the left of the ramp and 2 and 4 on the right, like
 their panels and balance gauges on screen (1 and 2 at the top and on the
-outside, 3 and 4 at the bottom and on the inside). Everyone who is playing
-steps on, and the countdown starts once they are all weighed. In the air
+outside, 3 and 4 at the bottom and on the inside). The run starts 5 s
+after the first player is weighed (`START_WAIT_S` in
+[race.gd](game/scripts/race.gd)), or as soon as every connected board has a
+weighed player; someone still being weighed then is waited for. A board
+left empty sits the run out ("Attends le prochain départ"), and so does
+anyone who steps on during a run: they join the next one. In the air
 the camera keeps everyone still flying in the frame, pulling back when they
 spread out; once the last jumper has landed it follows the winner down to
 the finish. The longest jump without a fall wins; equal jumps share the

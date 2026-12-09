@@ -78,7 +78,7 @@ func _process(delta: float) -> void:
 	for i in jumpers.size():
 		var jump := race.jumps[i]
 		var jumper := jumpers[i]
-		jumper.visible = jump.is_present() or jump.is_racing()
+		jumper.visible = race.is_shown(jump)
 		jumper.position = Hill3D.to_3d(jump.pos, Hill3D.lane_z(i)) + Vector3(0, jumper.hop, 0)
 		var facing := 0.0
 		if jump.pose == Jump.Pose.CELEBRATE:
