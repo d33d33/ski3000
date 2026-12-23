@@ -176,6 +176,11 @@ A run lasts about 20 s from the go to the finish: about 6.5 s on the in-run,
 then the flight and the slide share the rest. A long flight leaves less hill
 to slide down, so everyone finishes at about the same time (18 to 22 s).
 
+![The four jumpers on the start bar, seen from the front: player 2 in red, 4 in orange, 3 in green and 1 in blue](docs/players_closeup.png)
+
+The four jumpers on the start bar, seen from the front (the whole screen is
+in [docs/players.png](docs/players.png)).
+
 Up to four players race side by side, one board each: player 1 in blue,
 player 2 in red, player 3 in green and player 4 in orange. Seen from behind,
 players 1 and 3 are on the left of the ramp and 2 and 4 on the right, like
